@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { TopNav } from "@/components/tv/TopNav";
 import { Hero, Rail } from "@/components/tv/Rails";
 import { titles } from "@/lib/catalog";
+import { TitleLookup } from "@/components/tv/TitleLookup";
 
 export const Route = createFileRoute("/movies")({
   head: () => ({
@@ -20,9 +21,10 @@ export const Route = createFileRoute("/movies")({
       <main className="min-h-screen pb-16">
         <TopNav />
         <Hero />
+        <TitleLookup kind="movie" />
         <div className="-mt-10 relative space-y-6">
           <Rail label="Blockbusters" items={m} wide />
-          <Rail label="Because you watched Echoes of Dust" items={[...m].reverse()} />
+          <Rail label="More films" items={[...m].reverse()} />
         </div>
       </main>
     );

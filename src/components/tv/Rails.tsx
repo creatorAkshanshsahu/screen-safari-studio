@@ -3,7 +3,7 @@ import { Play, Info } from "lucide-react";
 import hero from "@/assets/hero.jpg";
 import { poster, type Title } from "@/lib/catalog";
 
-export function Hero({ title = "Echoes of Dust", id = "dune-echo" }: { title?: string; id?: string }) {
+export function Hero({ title = "Inception", id = "tt1375666" }: { title?: string; id?: string }) {
   return (
     <section className="relative h-[70vh] min-h-[460px] w-full overflow-hidden">
       <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />
