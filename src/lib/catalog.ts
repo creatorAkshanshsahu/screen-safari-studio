@@ -1,19 +1,51 @@
-export type Title = { id: string; name: string; year: number; tag: string; hue: number; kind: "movie" | "series"; progress?: number | undefined };
+import { TITLE_PRESETS } from "@/lib/vidembed";
 
-const mk = (id: string, name: string, year: number, tag: string, hue: number, kind: Title["kind"], progress?: number): Title => ({ id, name, year, tag, hue, kind, progress });
+export type Title = {
+  /** The id to give the player: `tt1375666` (IMDb) or `tmdb:27205`. Also the `/watch/<id>` path. */
+  id: string;
+  name: string;
+  year: number;
+  tag: string;
+  hue: number;
+  kind: "movie" | "series";
+  progress?: number;
+};
 
-export const titles: Title[] = [
-  mk("dune-echo", "Echoes of Dust", 2026, "Sci‑Fi", 40, "movie", 62),
-  mk("north", "The North Line", 2025, "Thriller", 210, "series", 30),
-  mk("velvet", "Velvet Hour", 2024, "Drama", 330, "movie"),
-  mk("kiln", "Kiln", 2026, "Mystery", 20, "series", 80),
-  mk("orbit", "Low Orbit", 2025, "Sci‑Fi", 250, "movie"),
-  mk("saltwater", "Saltwater", 2023, "Adventure", 190, "series"),
-  mk("neon", "Neon Saints", 2026, "Crime", 300, "series", 15),
-  mk("meadow", "After the Meadow", 2024, "Romance", 120, "movie"),
-  mk("atlas", "Atlas Falls", 2025, "Action", 60, "movie"),
-  mk("quiet", "Quiet Hours", 2026, "Horror", 0, "series"),
-];
+/**
+ * The rails are the film side of the app, and until now they were invented: "Echoes of Dust",
+ * "The North Line" -- titles that do not exist, opening a player that had nothing behind it. A
+ * poster you cannot watch is worse than no poster.
+ *
+ * So these are real titles with real ids, and their ids are what the player takes. The id is the
+ * name: `tt1375666` on a poster opens Inception in the embed, and a `tmdb:` id does the same for
+ * anything the rails do not list.
+ */
+const tags: Record<string, string> = {
+  tt1375666: "Sci‑Fi",
+  tt9218128: "Action",
+  tt0816692: "Sci‑Fi",
+  tt15398776: "Biography",
+  tt0903747: "Crime",
+  tt4574334: "Sci‑Fi",
+  tt11198330: "Fantasy",
+  tt11280740: "Mystery",
+};
+
+const progress: Record<string, number> = {
+  tt1375666: 62,
+  tt0903747: 30,
+  tt11198330: 15,
+};
+
+export const titles: Title[] = TITLE_PRESETS.map((preset, index) => ({
+  id: preset.ref,
+  name: preset.name,
+  year: preset.year,
+  tag: tags[preset.ref] ?? "Featured",
+  hue: (index * 47) % 360,
+  kind: preset.kind === "tv" ? "series" : "movie",
+  ...(progress[preset.ref] !== undefined ? { progress: progress[preset.ref]! } : {}),
+}));
 
 export const channels = [
   { no: 101, name: "Nova News", now: "World Tonight", next: "Market Wrap", hue: 220, pct: 45 },

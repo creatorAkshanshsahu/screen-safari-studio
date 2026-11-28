@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { TopNav } from "@/components/tv/TopNav";
 import { Hero, Rail } from "@/components/tv/Rails";
 import { titles } from "@/lib/catalog";
+import { TitleLookup } from "@/components/tv/TitleLookup";
 
 export const Route = createFileRoute("/series")({
   head: () => ({
