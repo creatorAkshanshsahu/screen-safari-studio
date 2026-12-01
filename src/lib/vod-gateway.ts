@@ -5,8 +5,12 @@ import {
   discoverUrl,
   parseCataloguePage,
   railFor,
+  searchUrl,
+  trendingUrl,
+  upcomingUrl,
   type CatalogueKind,
   type CatalogueRail,
+  type CatalogueTitle,
 } from "@/lib/vod-catalogue";
 
 /**
@@ -31,8 +35,8 @@ const inFlight = new Map<string, Promise<ReturnType<typeof parseCataloguePage>>>
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
-async function readGenre(genreId: string, kind: CatalogueKind): Promise<ReturnType<typeof parseCataloguePage>> {
-  const key = `${kind}:${genreId}`;
+/** One TMDB page, cached, deduplicated, and never a thrown error at the caller. */
+async function readPage(address: string, key: string, kind: CatalogueKind): Promise<CatalogueTitle[]> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.titles;
 
@@ -41,7 +45,7 @@ async function readGenre(genreId: string, kind: CatalogueKind): Promise<ReturnTy
 
   const work = (async () => {
     try {
-      const response = await fetch(discoverUrl(genreId, kind), {
+      const response = await fetch(address, {
         headers: { "user-agent": UA, accept: "text/html" },
         signal: AbortSignal.timeout(7000),
       });
@@ -60,6 +64,10 @@ async function readGenre(genreId: string, kind: CatalogueKind): Promise<ReturnTy
 
   inFlight.set(key, work);
   return work;
+}
+
+function readGenre(genreId: string, kind: CatalogueKind): Promise<CatalogueTitle[]> {
+  return readPage(discoverUrl(genreId, kind), `genre:${kind}:${genreId}`, kind);
 }
 
 export async function catalogueFor(genres: string[], kind: CatalogueKind): Promise<{ rails: CatalogueRail[]; source: "tmdb" | "bundle" }> {
@@ -81,19 +89,48 @@ function json(body: unknown, init: ResponseInit = {}): Response {
   });
 }
 
-/** Handles `/api/vod/catalogue`, and answers `null` for every other path. */
+/**
+ * Handles the film and show catalogue addresses, and answers `null` for every other path:
+ *
+ *   /api/vod/catalogue?genres=28,35&kind=movie   rails by genre
+ *   /api/vod/trending?kind=movie                 one rail, what the site calls popular
+ *   /api/vod/upcoming?kind=tv                    one rail, what the site calls coming soon
+ *   /api/vod/search?q=inception                  titles **by name**
+ */
 export async function maybeHandleVodRequest(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/vod/catalogue") return null;
+  if (!url.pathname.startsWith("/api/vod/")) return null;
 
-  const kindParam = url.searchParams.get("kind");
-  const kind: CatalogueKind = kindParam === "tv" ? "tv" : defaultKind();
-  const genreParam = url.searchParams.get("genres") ?? "";
-  const genres = genreParam
-    .split(",")
-    .map((g) => g.trim())
-    .filter((g) => GENRES.some((known) => known.id === g));
+  const kind: CatalogueKind = url.searchParams.get("kind") === "tv" ? "tv" : defaultKind();
 
-  const { rails, source } = await catalogueFor(genres, kind);
-  return json({ ok: true, kind, source, rails });
+  if (url.pathname === "/api/vod/catalogue") {
+    const genreParam = url.searchParams.get("genres") ?? "";
+    const genres = genreParam
+      .split(",")
+      .map((g) => g.trim())
+      .filter((g) => GENRES.some((known) => known.id === g));
+
+    const { rails, source } = await catalogueFor(genres, kind);
+    return json({ ok: true, kind, source, rails });
+  }
+
+  if (url.pathname === "/api/vod/trending") {
+    const items = await readPage(trendingUrl(kind), `trending:${kind}`, kind);
+    return json({ ok: true, kind, source: items.length > 0 ? "tmdb" : "bundle", items });
+  }
+
+  if (url.pathname === "/api/vod/upcoming") {
+    const items = await readPage(upcomingUrl(kind), `upcoming:${kind}`, kind);
+    return json({ ok: true, kind, source: items.length > 0 ? "tmdb" : "bundle", items });
+  }
+
+  if (url.pathname === "/api/vod/search") {
+    const query = (url.searchParams.get("q") ?? "").trim();
+    if (query.length < 2) return json({ ok: true, query, items: [] });
+    // Searches are not cached: the answers are unbounded and the point is freshness.
+    const items = await readPage(searchUrl(query), `search:${query.toLowerCase()}`, kind);
+    return json({ ok: true, query, source: items.length > 0 ? "tmdb" : "none", items });
+  }
+
+  return null;
 }

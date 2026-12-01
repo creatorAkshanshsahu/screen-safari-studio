@@ -105,6 +105,16 @@ describe("the catalogue wall", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/watch/tmdb-1726"));
   });
 
+  it("never prints an id where a person can read it", async () => {
+    renderInRouter(<Wall />);
+    await waitFor(() => expect(screen.getByTestId("rail-28")).toBeTruthy());
+    const shown = document.body.textContent ?? "";
+    expect(shown).not.toMatch(/tmdb[:\-]\d/);
+    expect(shown).not.toMatch(/tt\d{6,}/);
+    // A poster still knows its address; the address bar is where that belongs.
+    expect(screen.getByRole("link", { name: /Iron Man/ }).getAttribute("href")).toBe("/watch/tmdb-1726");
+  });
+
   it("keeps the bundle's rails when the catalogue fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
     renderInRouter(<Wall />);

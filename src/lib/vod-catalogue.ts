@@ -179,15 +179,37 @@ export function parseCataloguePage(html: string, kind: CatalogueKind = "movie"):
     })();
 
     seen.add(id);
+    // A search page mixes films and shows, so the kind comes from the address that matched.
+    const matchKind: CatalogueKind = /^tv\//i.test(m[0]) ? "tv" : kind;
     out.push({
       id: `tmdb:${id}`,
       name,
       ...(year ? { year } : {}),
       ...(src ? { poster: upgradePoster(src) } : {}),
-      kind,
+      kind: matchKind,
     });
   }
   return out;
+}
+
+/**
+ * The pages a normal streaming site has, by TMDB's own addresses.
+ *
+ * `popular` is what the site calls trending; `upcoming` is what it calls coming soon; `search` is how
+ * somebody finds a film **by name**, which is the only way anybody wants to search.
+ */
+export function trendingUrl(kind: CatalogueKind): string {
+  return kind === "tv" ? "https://www.themoviedb.org/tv" : "https://www.themoviedb.org/movie";
+}
+
+export function upcomingUrl(kind: CatalogueKind): string {
+  return kind === "tv" ? "https://www.themoviedb.org/tv/upcoming" : "https://www.themoviedb.org/movie/upcoming";
+}
+
+export function searchUrl(query: string): string {
+  const url = new URL("https://www.themoviedb.org/search");
+  url.searchParams.set("query", query);
+  return url.toString();
 }
 
 /** The kind the home page asks for when nobody says. */

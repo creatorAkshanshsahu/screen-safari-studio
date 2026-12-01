@@ -78,6 +78,25 @@ GET /api/vod/catalogue?genres=28,35&kind=movie
 - Genres: Action `28`, Comedy `35`, Sci-Fi `878`, Horror `27`, Animation `16`, Drama `18`, Crime `80`,
   Romance `10749`.
 
+## Finding something
+
+Searching is **by name**, never by id:
+
+```
+GET /api/vod/search?q=one%20piece
+```
+
+The server reads TMDB's own search page and returns titles with posters, years and kinds. Nothing on
+screen ever prints a TMDB or IMDb id: the id is how the *player* addresses a title, so it lives in the
+address bar and in `/api` responses, not in a field somebody has to read.
+
+The other two lists a streaming site needs are the same shape:
+
+| Endpoint | Rail |
+|---|---|
+| `/api/vod/trending?kind=movie\|tv` | what the site calls popular |
+| `/api/vod/upcoming?kind=movie\|tv` | what the site calls coming soon |
+
 ## Paths
 
 | Path | Meaning |

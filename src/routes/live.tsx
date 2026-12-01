@@ -1,3 +1,4 @@
+import { ChannelsPage } from "@/routes/channels";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
