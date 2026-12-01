@@ -59,7 +59,9 @@ export function normalizeTitleRef(input: string, options: { strict?: boolean } =
   const imdb = /^(tt\d{6,})$/i.exec(raw)?.[1];
   if (imdb) return imdb.toLowerCase();
 
-  const prefixed = /^tmdb:(\d{1,9})$/i.exec(raw)?.[1];
+  // `tmdb:1726` or `tmdb-1726`: a path cannot carry a colon without it being escaped, so the two
+  // spellings are both accepted and both mean the same id.
+  const prefixed = /^tmdb[-:](\d{1,9})$/i.exec(raw)?.[1];
   if (prefixed) return `tmdb:${prefixed}`;
 
   // A bare number is a channel number to the rest of this app, so it is only a film id when the

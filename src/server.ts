@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { maybeHandleLiveRequest } from "./lib/live-gateway";
+import { maybeHandleVodRequest } from "./lib/vod-gateway";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -71,6 +72,10 @@ export default {
     try {
       const liveResponse = await maybeHandleLiveRequest(request, env);
       if (liveResponse) return liveResponse;
+
+      // The film catalogue is a different surface from the live guide, and its own address.
+      const vodResponse = await maybeHandleVodRequest(request);
+      if (vodResponse) return vodResponse;
 
       const handler = await getServerEntry();
       const response = withEmbedFraming(request, await handler.fetch(request, env, ctx));

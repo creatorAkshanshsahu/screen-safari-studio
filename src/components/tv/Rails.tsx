@@ -3,17 +3,27 @@ import { Play, Info } from "lucide-react";
 import hero from "@/assets/hero.jpg";
 import { poster, type Title } from "@/lib/catalog";
 
-export function Hero({ title = "Inception", id = "tt1375666" }: { title?: string; id?: string }) {
+export function Hero({
+  title = "Inception",
+  id = "tt1375666",
+  poster: backdrop,
+}: {
+  title?: string;
+  id?: string;
+  /** A catalogue poster or backdrop; the shipped hero image stands in when the catalogue has none. */
+  poster?: string | undefined;
+}) {
   return (
     <section className="relative h-[70vh] min-h-[460px] w-full overflow-hidden">
-      <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <img src={backdrop ?? hero} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      {backdrop && <div className="absolute inset-0 backdrop-blur-2xl" />}
       <div className="bg-hero-scrim absolute inset-0" />
       <div className="relative flex h-full max-w-2xl flex-col justify-end gap-4 px-4 pb-16 md:px-12">
         <span className="text-xs font-bold uppercase tracking-[0.3em] text-accent">Original Film</span>
         <h1 className="text-4xl font-bold leading-none md:text-7xl">{title}</h1>
-        <p className="text-sm text-muted-foreground md:text-lg">2026 · Sci‑Fi · 2h 14m · 4K HDR</p>
+        <p className="text-sm text-muted-foreground md:text-lg">Play it now · two servers · Hindi first</p>
         <p className="line-clamp-3 text-sm text-foreground/85 md:text-base">
-          A stranded surveyor follows a signal across a dying planet — and finds the voice calling her is her own.
+          Tap play and the player picks a working server by itself — Hindi audio when the stream has it.
         </p>
         <div className="flex gap-3 pt-2">
           <Link to="/watch/$id" params={{ id }} className="tv-focus inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 font-bold text-primary-foreground">
