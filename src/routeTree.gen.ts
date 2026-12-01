@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ChannelsRouteImport } from './routes/channels'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as MoviesRouteImport } from './routes/movies'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as SeriesRouteImport } from './routes/series'
+import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as EmbedChannelRouteImport } from './routes/embed_.$channel'
 import { Route as LiveChannelRouteImport } from './routes/live_.$channel'
 import { Route as WatchIdRouteImport } from './routes/watch.$id'
@@ -20,6 +23,11 @@ import { Route as WatchIdRouteImport } from './routes/watch.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChannelsRoute = ChannelsRouteImport.update({
+  id: '/channels',
+  path: '/channels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LiveRoute = LiveRouteImport.update({
@@ -32,9 +40,19 @@ const MoviesRoute = MoviesRouteImport.update({
   path: '/movies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SeriesRoute = SeriesRouteImport.update({
   id: '/series',
   path: '/series',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpcomingRoute = UpcomingRouteImport.update({
+  id: '/upcoming',
+  path: '/upcoming',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmbedChannelRoute = EmbedChannelRouteImport.update({
@@ -55,18 +73,24 @@ const WatchIdRoute = WatchIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/channels': typeof ChannelsRoute
   '/live': typeof LiveRoute
   '/movies': typeof MoviesRoute
+  '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/upcoming': typeof UpcomingRoute
   '/embed/$channel': typeof EmbedChannelRoute
   '/live/$channel': typeof LiveChannelRoute
   '/watch/$id': typeof WatchIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/channels': typeof ChannelsRoute
   '/live': typeof LiveRoute
   '/movies': typeof MoviesRoute
+  '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/upcoming': typeof UpcomingRoute
   '/embed/$channel': typeof EmbedChannelRoute
   '/live/$channel': typeof LiveChannelRoute
   '/watch/$id': typeof WatchIdRoute
@@ -74,9 +98,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/channels': typeof ChannelsRoute
   '/live': typeof LiveRoute
   '/movies': typeof MoviesRoute
+  '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/upcoming': typeof UpcomingRoute
   '/embed_/$channel': typeof EmbedChannelRoute
   '/live_/$channel': typeof LiveChannelRoute
   '/watch/$id': typeof WatchIdRoute
@@ -85,27 +112,36 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/channels'
     | '/live'
     | '/movies'
+    | '/search'
     | '/series'
+    | '/upcoming'
     | '/embed/$channel'
     | '/live/$channel'
     | '/watch/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/channels'
     | '/live'
     | '/movies'
+    | '/search'
     | '/series'
+    | '/upcoming'
     | '/embed/$channel'
     | '/live/$channel'
     | '/watch/$id'
   id:
     | '__root__'
     | '/'
+    | '/channels'
     | '/live'
     | '/movies'
+    | '/search'
     | '/series'
+    | '/upcoming'
     | '/embed_/$channel'
     | '/live_/$channel'
     | '/watch/$id'
@@ -113,9 +149,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ChannelsRoute: typeof ChannelsRoute
   LiveRoute: typeof LiveRoute
   MoviesRoute: typeof MoviesRoute
+  SearchRoute: typeof SearchRoute
   SeriesRoute: typeof SeriesRoute
+  UpcomingRoute: typeof UpcomingRoute
   EmbedChannelRoute: typeof EmbedChannelRoute
   LiveChannelRoute: typeof LiveChannelRoute
   WatchIdRoute: typeof WatchIdRoute
@@ -128,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/channels': {
+      id: '/channels'
+      path: '/channels'
+      fullPath: '/channels'
+      preLoaderRoute: typeof ChannelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live': {
@@ -144,11 +190,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoviesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/series': {
       id: '/series'
       path: '/series'
       fullPath: '/series'
       preLoaderRoute: typeof SeriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/upcoming': {
+      id: '/upcoming'
+      path: '/upcoming'
+      fullPath: '/upcoming'
+      preLoaderRoute: typeof UpcomingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed_/$channel': {
@@ -177,9 +237,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ChannelsRoute: ChannelsRoute,
   LiveRoute: LiveRoute,
   MoviesRoute: MoviesRoute,
+  SearchRoute: SearchRoute,
   SeriesRoute: SeriesRoute,
+  UpcomingRoute: UpcomingRoute,
   EmbedChannelRoute: EmbedChannelRoute,
   LiveChannelRoute: LiveChannelRoute,
   WatchIdRoute: WatchIdRoute,

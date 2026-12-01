@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { poster } from "@/lib/catalog";
-import { SEED_RAILS, pathId, type CatalogueKind, type CatalogueRail } from "@/lib/vod-catalogue";
+import { SEED_RAILS, pathId, type CatalogueKind, type CatalogueRail, type CatalogueTitle } from "@/lib/vod-catalogue";
 
 /**
  * The catalogue, as a wall of posters.
@@ -39,12 +39,48 @@ export function PosterRail({ rail }: { rail: CatalogueRail }) {
             )}
             <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-scrim/95 via-scrim/20 to-transparent p-2.5">
               <span className="font-display text-xs font-bold leading-tight md:text-sm">{item.name}</span>
-              {item.year && <span className="text-[10px] text-muted-foreground">{item.year}</span>}
+              <span className="text-[10px] text-muted-foreground">
+                {[item.year, item.kind === "tv" ? "Series" : "Film"].filter(Boolean).join(" · ")}
+              </span>
             </div>
           </Link>
         ))}
       </div>
     </section>
+  );
+}
+
+/** The same card, in a grid — search results, upcoming, a filtered list. */
+export function PosterGrid({ items }: { items: CatalogueTitle[] }) {
+  return (
+    <div className="grid grid-cols-3 gap-3 px-4 py-4 sm:grid-cols-4 md:grid-cols-6 md:gap-4 md:px-12" data-testid="catalogue-grid">
+      {items.map((item) => (
+        <Link
+          key={item.id}
+          to="/watch/$id"
+          params={{ id: pathId(item.id) }}
+          className="tv-focus group relative aspect-[2/3] overflow-hidden rounded-xl bg-secondary"
+          data-testid="catalogue-card"
+        >
+          {item.poster ? (
+            <img
+              src={item.poster}
+              alt={item.name}
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105"
+            />
+          ) : (
+            <div className="absolute inset-0" style={{ background: poster(item.name.length * 7) }} />
+          )}
+          <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-scrim/95 via-scrim/20 to-transparent p-2">
+            <span className="font-display text-[11px] font-bold leading-tight md:text-sm">{item.name}</span>
+            <span className="text-[10px] text-muted-foreground">
+              {[item.year, item.kind === "tv" ? "Series" : "Film"].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -78,4 +114,55 @@ export function useCatalogue(kind: CatalogueKind): CatalogueState {
   }, [kind]);
 
   return state;
+}
+
+export interface TitlesState {
+  items: CatalogueTitle[];
+  source: "tmdb" | "bundle" | "none" | "loading";
+}
+
+async function readTitles(path: string): Promise<{ items: CatalogueTitle[]; source: TitlesState["source"] }> {
+  const response = await fetch(path, { cache: "no-store" });
+  const body = (await response.json()) as { items?: CatalogueTitle[]; source?: string };
+  return {
+    items: Array.isArray(body.items) ? body.items : [],
+    source: body.source === "tmdb" ? "tmdb" : body.source === "bundle" ? "bundle" : "none",
+  };
+}
+
+/** Trending, coming soon, and search — each one an endpoint, each one never throwing at the page. */
+function useTitles(path: string | null): TitlesState {
+  const [state, setState] = useState<TitlesState>({ items: [], source: "loading" });
+  useEffect(() => {
+    if (!path) {
+      setState({ items: [], source: "none" });
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const answer = await readTitles(path);
+        if (!cancelled) setState(answer);
+      } catch {
+        if (!cancelled) setState({ items: [], source: "none" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [path]);
+  return state;
+}
+
+export function useTrending(kind: CatalogueKind): TitlesState {
+  return useTitles(`/api/vod/trending?kind=${kind}`);
+}
+
+export function useUpcoming(kind: CatalogueKind): TitlesState {
+  return useTitles(`/api/vod/upcoming?kind=${kind}`);
+}
+
+export function useSearch(query: string): TitlesState {
+  const trimmed = query.trim();
+  return useTitles(trimmed.length >= 2 ? `/api/vod/search?q=${encodeURIComponent(trimmed)}` : null);
 }

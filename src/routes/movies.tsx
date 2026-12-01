@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+
+import { Chips } from "@/components/tv/Chips";
+import { Hero } from "@/components/tv/Hero";
+import { PosterRail, useCatalogue, useTrending } from "@/components/tv/PosterRail";
 import { TopNav } from "@/components/tv/TopNav";
-import { PosterRail, useCatalogue } from "@/components/tv/PosterRail";
-import { TitleLookup } from "@/components/tv/TitleLookup";
+import { GENRES, SEED_RAILS } from "@/lib/vod-catalogue";
 
 export const Route = createFileRoute("/movies")({
   head: () => ({
@@ -18,22 +22,38 @@ export const Route = createFileRoute("/movies")({
 });
 
 function Movies() {
+  const trending = useTrending("movie");
   const { rails, source } = useCatalogue("movie");
+  const [genre, setGenre] = useState("all");
+
+  const featured = trending.items[0] ?? rails[0]?.items[0] ?? SEED_RAILS[0]!.items[0]!;
+  // Choosing a genre scrolls the page down to that rail rather than replacing the page with it: the
+  // rest of the guide is still the answer to "what else is there".
+  const shown = genre === "all" ? rails : rails.filter((rail) => rail.id === genre);
+
   return (
     <main className="min-h-screen pb-16">
       <TopNav />
-      <div className="h-16 md:h-24" />
-      <TitleLookup kind="movie" />
-      <div className="space-y-6">
-        {rails.map((rail) => (
+      <Hero item={featured} />
+      <div className="relative -mt-10 space-y-4">
+        <Chips
+          label="Genre"
+          value={genre}
+          onChange={setGenre}
+          options={[{ value: "all", label: "All" }, ...GENRES.map((g) => ({ value: g.id, label: g.label }))]}
+        />
+        {trending.items.length > 0 && genre === "all" && (
+          <PosterRail rail={{ id: "trending", label: "Trending Now", items: trending.items }} />
+        )}
+        {shown.map((rail) => (
           <PosterRail key={rail.id} rail={rail} />
         ))}
+        {shown.length === 0 && (
+          <p className="px-4 text-sm text-muted-foreground md:px-12">
+            That category has not answered yet. {source === "bundle" ? "The rest of the guide is below." : ""}
+          </p>
+        )}
       </div>
-      <p className="px-4 pt-4 text-[11px] text-muted-foreground md:px-12">
-        {source === "tmdb"
-          ? "Films by category, from the catalogue."
-          : "Films by category, from this app's own list; the catalogue refreshes when it answers."}
-      </p>
     </main>
   );
 }
