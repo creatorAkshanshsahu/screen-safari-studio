@@ -57,8 +57,8 @@ describe("the film player", () => {
     const url = new URL(frame.getAttribute("src")!);
     expect(url.searchParams.get("id")).toBe("tt1375666");
     expect(url.searchParams.get("embed")).toBe("1");
-    // It is somebody else's player and the page says so, rather than claiming the stream.
-    expect(screen.getByText(/Playing through VidEmbed/)).toBeTruthy();
+    // It is somebody else's player and the page says what it is, rather than claiming the stream.
+    expect(screen.getByText(/takes an IMDb id too/)).toBeTruthy();
   });
 
   it("re-asks for the episode when a season and an episode are chosen", async () => {

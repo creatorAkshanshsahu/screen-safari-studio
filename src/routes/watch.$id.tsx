@@ -1,10 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Play, Pause, RotateCcw, RotateCw, SkipForward, Subtitles, Maximize, ListVideo, Server, RefreshCw, Info, Repeat } from "lucide-react";
 import hero from "@/assets/hero.jpg";
 import { titles, poster } from "@/lib/catalog";
-import { titleRefParts, vidembedUrl } from "@/lib/vidembed";
+import { titleRefParts } from "@/lib/vidembed";
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  PLAYERS,
+  availablePlayers,
+  playerNote,
+  playerUrl,
+  readLanguage,
+  resolvePlayer,
+  writeLanguage,
+  type LangCode,
+  type PlayerId,
+} from "@/lib/players";
+import { clearProgress, handlePlayerMessage, readProgress, writeProgress, type WatchProgress } from "@/lib/watch-progress";
 import { LivePlayerContent } from "@/routes/live";
 
 /**
@@ -101,16 +115,52 @@ export function Player({ id }: { id: string }) {
   return <PreviewTitle id={id} />;
 }
 
+/**
+ * The title, playing — on the server that can play it, in the language asked for.
+ *
+ * TGVID X is server 1: it takes TMDB ids and, per its documentation, "picks a server and audio track
+ * in that language when available; Hindi-dub servers are listed first". VidEmbed is server 2, and it
+ * is the only one that accepts a bare IMDb id.
+ *
+ * The chrome carries the three things the frame cannot: which server, which language, and whether
+ * there is a position to resume from.
+ */
 export function FramedTitle({ id, season, episode }: { id: string; season?: number | undefined; episode?: number | undefined }) {
+  const can = availablePlayers(id);
+  const [player, setPlayer] = useState<PlayerId>(() => resolvePlayer(id, null) ?? "vidembed");
+  const [lang, setLang] = useState<LangCode>(DEFAULT_LANGUAGE);
   const [s, setS] = useState<number | null>(season ?? null);
   const [e, setE] = useState<number | null>(episode ?? null);
-  const [brand, setBrand] = useState("Streamr");
+  const [resume, setResume] = useState<WatchProgress | null>(null);
 
-  const src = vidembedUrl(id, {
-    brand,
+  useEffect(() => {
+    setLang(readLanguage());
+  }, []);
+
+  useEffect(() => {
+    setResume(readProgress(id, s, e));
+  }, [id, s, e]);
+
+  // The embed's own events, kept as a position so this app can offer it back.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      handlePlayerMessage(event.data, (ref, seconds, duration, sN, eN) => writeProgress(ref, seconds, duration, sN, eN));
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const src = playerUrl(id, player, {
     season: s ?? undefined,
     episode: e ?? undefined,
+    lang,
+    startAt: resume && resume.seconds > 30 ? resume.seconds : undefined,
   });
+
+  const choose = (next: PlayerId) => {
+    setPlayer(next);
+    if (next === "tgvidx") setLang(writeLanguageAndReturn(lang));
+  };
 
   return (
     <main className="relative flex h-screen w-full flex-col overflow-hidden bg-black">
@@ -122,7 +172,40 @@ export function FramedTitle({ id, season, episode }: { id: string; season?: numb
         <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
           {s ? `S${s} · E${e ?? 1}` : "film"}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {can.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => choose(option)}
+              aria-pressed={player === option}
+              data-testid={`server-${option}`}
+              className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                player === option ? "bg-primary text-primary-foreground" : "glass text-muted-foreground"
+              }`}
+            >
+              {PLAYERS.find((p) => p.id === option)?.label ?? option}
+            </button>
+          ))}
+          <label className="sr-only" htmlFor="lang">Audio</label>
+          <select
+            id="lang"
+            aria-label="Audio language"
+            value={lang}
+            onChange={(ev) => {
+              const next = ev.target.value as LangCode;
+              setLang(next);
+              writeLanguage(next);
+            }}
+            className="rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
           <label className="sr-only" htmlFor="season">Season</label>
           <input
             id="season"
@@ -136,7 +219,7 @@ export function FramedTitle({ id, season, episode }: { id: string; season?: numb
               setS(Number.isFinite(n) && n > 0 ? n : null);
               if (!e && n > 0) setE(1);
             }}
-            className="w-16 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
+            className="w-14 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
           />
           <label className="sr-only" htmlFor="episode">Episode</label>
           <input
@@ -151,36 +234,68 @@ export function FramedTitle({ id, season, episode }: { id: string; season?: numb
               setE(Number.isFinite(n) && n > 0 ? n : null);
               if (!s && n > 0) setS(1);
             }}
-            className="w-16 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
-          />
-          <label className="sr-only" htmlFor="brand">Brand</label>
-          <input
-            id="brand"
-            aria-label="Brand"
-            value={brand}
-            onChange={(ev) => setBrand(ev.target.value.slice(0, 24))}
-            className="w-28 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
+            className="w-14 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
           />
         </div>
       </div>
-      <iframe
-        data-testid="title-frame"
-        src={src}
-        title={`Play ${id}`}
-        className="min-h-0 w-full flex-1 border-0 bg-black"
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-        allowFullScreen
-        referrerPolicy="no-referrer"
-      />
+
+      {resume && resume.seconds > 30 && (
+        <div className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-1.5 text-[11px] md:mx-6">
+          <RotateCcw className="size-3" />
+          <span>Resuming at {formatClock(resume.seconds)}</span>
+          <button
+            type="button"
+            onClick={() => {
+              clearProgress(id, s, e);
+              setResume(null);
+            }}
+            className="ml-auto rounded-full border border-border px-2 py-0.5 font-bold"
+          >
+            Start over
+          </button>
+        </div>
+      )}
+
+      {src ? (
+        <iframe
+          key={`${player}-${s ?? "film"}-${e ?? 1}-${lang}`}
+          data-testid="title-frame"
+          src={src}
+          title={`Play ${id}`}
+          className="min-h-0 w-full flex-1 border-0 bg-black"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+          No server here can play <span className="mx-1 font-bold">{id}</span>. TGVID X needs a TMDB id
+          (<code>tmdb:1726</code>); VidEmbed takes an IMDb one (<code>tt1375666</code>).
+        </div>
+      )}
+
       <p className="px-3 py-1.5 text-[11px] text-muted-foreground md:px-6">
-        Playing through VidEmbed — it resolves the stream and its own servers; this frame only gives
-        it a place to play.{" "}
-        <a href={src} target="_blank" rel="noreferrer noopener" className="underline">
+        {playerNote(player)} · {lang === "hi" ? "Hindi first" : `${LANGUAGES.find((l) => l.code === lang)?.label ?? lang} first`} ·{" "}
+        <a href={src ?? "#"} target="_blank" rel="noreferrer noopener" className="underline">
           Open standalone
         </a>
       </p>
     </main>
   );
+}
+
+function writeLanguageAndReturn(lang: LangCode): LangCode {
+  writeLanguage(lang);
+  return lang;
+}
+
+function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
 /** A demo title: real chrome, no stream, and the honest reason why. */
