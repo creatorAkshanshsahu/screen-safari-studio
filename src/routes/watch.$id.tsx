@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { recalledTitle, serialTitle } from "@/lib/title-display";
+import type { CatalogueTitle } from "@/lib/vod-catalogue";
+import logoMark from "@/assets/streamr-glass-logo.png";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Play, Pause, RotateCcw, RotateCw, SkipForward, Subtitles, Maximize, ListVideo, Server, RefreshCw, Info, Repeat } from "lucide-react";
 import hero from "@/assets/hero.jpg";
@@ -127,167 +130,113 @@ export function Player({ id }: { id: string }) {
  */
 export function FramedTitle({ id, season, episode }: { id: string; season?: number | undefined; episode?: number | undefined }) {
   const can = availablePlayers(id);
+  const serial = /^(anime|drama):/.test(id);
   const [player, setPlayer] = useState<PlayerId>(() => resolvePlayer(id, null) ?? "vidembed");
   const [lang, setLang] = useState<LangCode>(DEFAULT_LANGUAGE);
-  const [s, setS] = useState<number | null>(season ?? null);
-  const [e, setE] = useState<number | null>(episode ?? null);
+  const [s, setS] = useState<number | null>(season ?? (serial ? 1 : null));
+  const [e, setE] = useState<number | null>(episode ?? (serial ? 1 : null));
   const [resume, setResume] = useState<WatchProgress | null>(null);
-
-  useEffect(() => {
-    setLang(readLanguage());
-  }, []);
-
-  useEffect(() => {
-    setResume(readProgress(id, s, e));
-  }, [id, s, e]);
-
-  // The embed's own events, kept as a position so this app can offer it back.
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      handlePlayerMessage(event.data, (ref, seconds, duration, sN, eN) => writeProgress(ref, seconds, duration, sN, eN));
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
+  const [title, setTitle] = useState<CatalogueTitle | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [server, setServer] = useState(1);
+  const [details, setDetails] = useState(false);
+  const [autoNext, setAutoNext] = useState(true);
+  const frame = useRef<HTMLIFrameElement>(null);
   const src = playerUrl(id, player, {
-    season: s ?? undefined,
-    episode: e ?? undefined,
-    lang,
+    season: s ?? undefined, episode: e ?? undefined, lang, server,
     startAt: resume && resume.seconds > 30 ? resume.seconds : undefined,
   });
 
-  const choose = (next: PlayerId) => {
-    setPlayer(next);
-    if (next === "tgvidx") setLang(writeLanguageAndReturn(lang));
+  useEffect(() => { setLang(readLanguage()); }, []);
+  useEffect(() => {
+    setS(season ?? (serial ? 1 : null));
+    setE(episode ?? (serial ? 1 : null));
+    setPlayer(resolvePlayer(id, null) ?? "vidembed");
+    setTitle(recalledTitle(id));
+    let cancelled = false;
+    if (!serial && !recalledTitle(id)) {
+      void fetch(`/api/vod/catalogue?kind=${season ? "tv" : "movie"}`)
+        .then((response) => response.json())
+        .then((data: { rails?: Array<{ items: CatalogueTitle[] }> }) => {
+          const found = data.rails?.flatMap((rail) => rail.items).find((item) => item.id === id);
+          if (!cancelled && found) setTitle(found);
+        }).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [id, season, episode, serial]);
+  useEffect(() => { setResume(readProgress(id, s, e)); }, [id, s, e]);
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!src || event.origin !== new URL(src).origin || event.source !== frame.current?.contentWindow) return;
+      handlePlayerMessage(event.data, (ref, seconds, duration) => {
+        if (ref === id) writeProgress(ref, seconds, duration, s, e);
+      });
+      if (player === "tgvidx" && autoNext && s && event.data?.type === "TGFLIX_EVENT" && event.data?.event === "ended") {
+        setE((current) => (current ?? 1) + 1);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [src, id, s, e, player, autoNext]);
+
+  const name = title?.name ?? (serial ? serialTitle(id) : "Now watching");
+  const fullScreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.querySelector("main")?.requestFullscreen();
+    } catch { /* The embedded player still offers its own fullscreen control. */ }
   };
 
   return (
-    <main className="relative flex h-screen w-full flex-col overflow-hidden bg-black">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 md:px-6">
-        <Link to="/movies" aria-label="Back" className="glass rounded-full p-2">
-          <ArrowLeft className="size-4" />
-        </Link>
-        <p className="font-display text-sm font-bold md:text-base">{id}</p>
-        <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
-          {s ? `S${s} · E${e ?? 1}` : "film"}
-        </span>
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {can.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => choose(option)}
-              aria-pressed={player === option}
-              data-testid={`server-${option}`}
-              className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                player === option ? "bg-primary text-primary-foreground" : "glass text-muted-foreground"
-              }`}
-            >
-              {PLAYERS.find((p) => p.id === option)?.label ?? option}
-            </button>
-          ))}
-          <label className="sr-only" htmlFor="lang">Audio</label>
-          <select
-            id="lang"
-            aria-label="Audio language"
-            value={lang}
-            onChange={(ev) => {
-              const next = ev.target.value as LangCode;
-              setLang(next);
-              writeLanguage(next);
-            }}
-            className="rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-          <label className="sr-only" htmlFor="season">Season</label>
-          <input
-            id="season"
-            aria-label="Season"
-            type="number"
-            min={1}
-            placeholder="S"
-            value={s ?? ""}
-            onChange={(ev) => {
-              const n = Number(ev.target.value);
-              setS(Number.isFinite(n) && n > 0 ? n : null);
-              if (!e && n > 0) setE(1);
-            }}
-            className="w-14 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
-          />
-          <label className="sr-only" htmlFor="episode">Episode</label>
-          <input
-            id="episode"
-            aria-label="Episode"
-            type="number"
-            min={1}
-            placeholder="E"
-            value={e ?? ""}
-            onChange={(ev) => {
-              const n = Number(ev.target.value);
-              setE(Number.isFinite(n) && n > 0 ? n : null);
-              if (!s && n > 0) setS(1);
-            }}
-            className="w-14 rounded-lg border border-border bg-secondary px-2 py-1 text-xs"
-          />
+    <main className="relative flex min-h-svh w-full flex-col bg-scrim md:h-svh">
+      <header className="title-player-header relative z-10 flex flex-wrap items-center gap-3 border-b border-border px-4 py-4 md:px-8">
+        <Button asChild variant="player" size="playerIcon"><Link to={s ? "/series" : "/movies"} aria-label="Back"><ArrowLeft /></Link></Button>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-accent">STREAMR · {serial ? id.split(":")[0]?.toUpperCase() : s ? "SERIES" : "MOVIE"}</p>
+          <h1 className="break-words font-display text-xl font-bold md:text-3xl">{name}</h1>
+          <p className="text-xs text-muted-foreground">{s ? `Season ${s} · Episode ${e ?? 1}` : title?.year ?? "Cinema"}</p>
         </div>
+        <img src={logoMark} alt="STREAMR" className="size-10 rounded-lg md:size-12" />
+        <span className="hidden text-xs text-muted-foreground md:block">by Akshansh Sahu</span>
+      </header>
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-3 md:px-8" aria-label="Playback sources">
+        <Server className="size-4 shrink-0 text-accent" />
+        {can.map((option) => (
+          <Button key={option} variant={player === option ? "default" : "player"} onClick={() => setPlayer(option)} aria-pressed={player === option} data-testid={`server-${option}`}>
+            {PLAYERS.find((entry) => entry.id === option)?.label ?? option}
+          </Button>
+        ))}
+        {(player === "autoembed" || serial) && <select aria-label="Default server" value={server} onChange={(event) => setServer(Number(event.target.value))} className="rounded-md border border-border bg-secondary px-3 py-2 text-sm">{[1,2,3,4].map((n) => <option key={n} value={n}>Server {n}</option>)}</select>}
       </div>
-
       {resume && resume.seconds > 30 && (
-        <div className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-1.5 text-[11px] md:mx-6">
-          <RotateCcw className="size-3" />
-          <span>Resuming at {formatClock(resume.seconds)}</span>
-          <button
-            type="button"
-            onClick={() => {
-              clearProgress(id, s, e);
-              setResume(null);
-            }}
-            className="ml-auto rounded-full border border-border px-2 py-0.5 font-bold"
-          >
-            Start over
-          </button>
+        <div className="mx-4 mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground md:mx-8">
+          <RotateCcw className="size-4" /><span>Resuming at {formatClock(resume.seconds)}</span>
+          <Button variant="ghost" size="sm" onClick={() => { clearProgress(id, s, e); setResume(null); setRetry((n) => n + 1); }}>Start over</Button>
         </div>
       )}
-
-      {src ? (
-        <iframe
-          key={`${player}-${s ?? "film"}-${e ?? 1}-${lang}`}
-          data-testid="title-frame"
-          src={src}
-          title={`Play ${id}`}
-          className="min-h-0 w-full flex-1 border-0 bg-black"
-          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="no-referrer"
-        />
-      ) : (
-        <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-          No server here can play <span className="mx-1 font-bold">{id}</span>. TGVID X needs a TMDB id
-          (<code>tmdb:1726</code>); VidEmbed takes an IMDb one (<code>tt1375666</code>).
+      <div className="relative aspect-video min-h-0 w-full flex-1 bg-scrim md:aspect-auto">
+        {src ? <iframe ref={frame} key={`${player}-${s}-${e}-${lang}-${server}-${retry}`} data-testid="title-frame" src={src} title={`Play ${name}`} className="absolute inset-0 h-full w-full border-0 bg-scrim" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" /> : <p className="p-6 text-center text-muted-foreground">No compatible source is available for this title.</p>}
+      </div>
+      <footer className="title-player-toolbar px-4 py-4 md:px-8">
+        <div className="no-scrollbar flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs"><Subtitles className="size-4 text-accent" />Audio
+            <select aria-label="Audio language" value={lang} onChange={(event) => { const next = event.target.value as LangCode; setLang(next); writeLanguage(next); }} className="rounded-md border border-border bg-secondary px-2 py-2">{LANGUAGES.map((entry) => <option key={entry.code} value={entry.code}>{entry.label}</option>)}</select>
+          </label>
+          {!serial && <label className="flex items-center gap-2 text-xs">Season<input aria-label="Season" type="number" min={1} placeholder="S" value={s ?? ""} onChange={(event) => { const n = Math.floor(Number(event.target.value)); setS(n > 0 ? n : null); if (!e && n > 0) setE(1); }} className="w-16 rounded-md border border-border bg-secondary px-2 py-2" /></label>}
+          <label className="flex items-center gap-2 text-xs">Episode<input aria-label="Episode" type="number" min={1} placeholder="E" value={e ?? ""} onChange={(event) => { const n = Math.floor(Number(event.target.value)); setE(n > 0 ? n : null); if (!s && n > 0) setS(1); }} className="w-16 rounded-md border border-border bg-secondary px-2 py-2" /></label>
+          {s && <Button variant="default" onClick={() => setE((current) => (current ?? 1) + 1)}><SkipForward />Next episode</Button>}
+          {s && player === "tgvidx" && <Button variant="player" aria-pressed={autoNext} onClick={() => setAutoNext(!autoNext)}><Repeat />Auto next: {autoNext ? "On" : "Off"}</Button>}
+          <Button variant="player" onClick={() => setRetry((n) => n + 1)}><RefreshCw />Retry</Button>
+          <Button variant="player" aria-expanded={details} onClick={() => setDetails(!details)}><Info />Playback details</Button>
+          <Button variant="player" size="playerIcon" aria-label="Fullscreen" onClick={() => void fullScreen()}><Maximize /></Button>
         </div>
-      )}
-
-      <p className="px-3 py-1.5 text-[11px] text-muted-foreground md:px-6">
-        {playerNote(player)} · {lang === "hi" ? "Hindi first" : `${LANGUAGES.find((l) => l.code === lang)?.label ?? lang} first`} ·{" "}
-        <a href={src ?? "#"} target="_blank" rel="noreferrer noopener" className="underline">
-          Open standalone
-        </a>
-      </p>
+        <p className="mt-3 text-xs text-muted-foreground">{playerNote(player)} · {player === "tgvidx" ? `${LANGUAGES.find((entry) => entry.code === lang)?.label ?? lang} first` : "Audio & subtitles in player"}{src && <> · <a href={src} target="_blank" rel="noreferrer noopener" className="underline">Open standalone</a></>}</p>
+        {details && <div className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground"><p>{id} · {PLAYERS.find((entry) => entry.id === player)?.label}</p><p>Availability and subtitle tracks depend on the selected source.</p></div>}
+      </footer>
     </main>
   );
 }
 
-function writeLanguageAndReturn(lang: LangCode): LangCode {
-  writeLanguage(lang);
-  return lang;
-}
 
 function formatClock(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));

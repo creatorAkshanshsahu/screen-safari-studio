@@ -6,6 +6,8 @@ import { Hero } from "@/components/tv/Hero";
 import { PosterRail, useCatalogue, useTrending } from "@/components/tv/PosterRail";
 import { TopNav } from "@/components/tv/TopNav";
 import { GENRES } from "@/lib/vod-catalogue";
+import { PlatformBrowse } from "@/components/tv/PlatformBrowse";
+import { SerialLookup } from "@/components/tv/SerialLookup";
 
 export const Route = createFileRoute("/series")({
   head: () => ({
@@ -38,6 +40,8 @@ function Series() {
         <div className="h-24 md:h-32" />
       )}
       <div className={featured ? "relative -mt-10 space-y-4" : "space-y-4"}>
+        <PlatformBrowse kind="tv" />
+        <SerialLookup />
         <Chips
           label="Genre"
           value={genre}

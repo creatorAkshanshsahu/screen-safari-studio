@@ -49,6 +49,7 @@ export type VidEmbedOptions = {
 export function normalizeTitleRef(input: string, options: { strict?: boolean } = {}): string | null {
   const raw = input.trim();
   if (!raw) return null;
+  if (/^(anime|drama):[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(raw)) return raw.toLowerCase();
 
   // A pasted address: take the id out of it rather than refusing what people actually paste.
   const imdbFromUrl = /imdb\.com\/title\/(tt\d{6,})/i.exec(raw)?.[1];

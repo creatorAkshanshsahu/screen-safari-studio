@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { poster } from "@/lib/catalog";
+import { rememberTitle } from "@/lib/title-display";
 import { SEED_RAILS, pathId, type CatalogueKind, type CatalogueRail, type CatalogueTitle } from "@/lib/vod-catalogue";
 
 /**
@@ -24,6 +25,8 @@ export function PosterRail({ rail }: { rail: CatalogueRail }) {
             key={item.id}
             to="/watch/$id"
             params={{ id: pathId(item.id) }}
+            search={item.kind === "tv" ? { season: 1, episode: 1 } : {}}
+            onClick={() => rememberTitle(item)}
             className="tv-focus group relative aspect-[2/3] w-32 shrink-0 overflow-hidden rounded-xl bg-secondary md:w-44"
             data-testid="catalogue-card"
           >
@@ -59,6 +62,8 @@ export function PosterGrid({ items }: { items: CatalogueTitle[] }) {
           key={item.id}
           to="/watch/$id"
           params={{ id: pathId(item.id) }}
+          search={item.kind === "tv" ? { season: 1, episode: 1 } : {}}
+          onClick={() => rememberTitle(item)}
           className="tv-focus group relative aspect-[2/3] overflow-hidden rounded-xl bg-secondary"
           data-testid="catalogue-card"
         >

@@ -30,3 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep directional remote focus in a shared browser-only effect so all TV screens support arrow navigation without changing laptop tab navigation.
+- Keep movie/show provider URL construction in the shared players module; preserve live-channel numeric IDs and explicit anime/drama slug prefixes to prevent routing collisions.
+- Cache selected title display metadata separately from playback IDs so player headings show names without altering stream identity.

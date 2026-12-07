@@ -1,4 +1,5 @@
-/** A row of choices — a genre, a language, a kind. One of them is always current. */
+import { Button } from "@/components/ui/button";
+
 export function Chips<T extends string>({
   options,
   value,
@@ -13,7 +14,7 @@ export function Chips<T extends string>({
   return (
     <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-2 md:px-12" role="group" aria-label={label}>
       {options.map((option) => (
-        <button
+        <Button variant="secondary"
           key={option.value || "all"}
           type="button"
           onClick={() => onChange(option.value)}
@@ -23,7 +24,7 @@ export function Chips<T extends string>({
           }`}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

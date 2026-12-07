@@ -6,6 +6,7 @@ import { Hero } from "@/components/tv/Hero";
 import { PosterRail, useCatalogue, useTrending } from "@/components/tv/PosterRail";
 import { TopNav } from "@/components/tv/TopNav";
 import { GENRES, SEED_RAILS } from "@/lib/vod-catalogue";
+import { PlatformBrowse } from "@/components/tv/PlatformBrowse";
 
 export const Route = createFileRoute("/movies")({
   head: () => ({
@@ -36,6 +37,7 @@ function Movies() {
       <TopNav />
       <Hero item={featured} />
       <div className="relative -mt-10 space-y-4">
+        <PlatformBrowse kind="movie" />
         <Chips
           label="Genre"
           value={genre}

@@ -48,12 +48,12 @@ describe("TGVID X, as documented", () => {
 
 describe("which server can play what", () => {
   it("gives a TMDB id both servers, TGVID X first", () => {
-    expect(availablePlayers("tmdb:1726")).toEqual(["tgvidx", "vidembed"]);
+    expect(availablePlayers("tmdb:1726")).toEqual(["tgvidx", "vidembed", "autoembed"]);
     expect(resolvePlayer("tmdb:1726")).toBe("tgvidx");
   });
 
   it("gives an IMDb id only VidEmbed, and says so rather than failing", () => {
-    expect(availablePlayers("tt1375666")).toEqual(["vidembed"]);
+    expect(availablePlayers("tt1375666")).toEqual(["vidembed", "autoembed"]);
     expect(resolvePlayer("tt1375666")).toBe("vidembed");
     expect(playerUrl("tt1375666", "tgvidx")).toBeNull();
     expect(new URL(playerUrl("tt1375666", "vidembed")!).searchParams.get("id")).toBe("tt1375666");

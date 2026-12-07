@@ -17,7 +17,7 @@
  * clicking. A TMDB id gets TGVID X first; an IMDb id gets VidEmbed, and says so.
  */
 
-export type PlayerId = "tgvidx" | "vidembed";
+export type PlayerId = "tgvidx" | "vidembed" | "autoembed" | "anime" | "drama";
 
 export interface PlayerServer {
   id: PlayerId;
@@ -29,6 +29,9 @@ export interface PlayerServer {
 }
 
 export const PLAYERS: PlayerServer[] = [
+  { id: "autoembed", label: "AutoEmbed", note: "Movie and series player", takesTmdb: true, takesImdb: true },
+  { id: "anime", label: "Anime", note: "Anime episode player", takesTmdb: false, takesImdb: false },
+  { id: "drama", label: "Drama", note: "Drama episode player", takesTmdb: false, takesImdb: false },
   {
     id: "tgvidx",
     label: "TGVID X",
@@ -82,21 +85,24 @@ export function writeLanguage(lang: LangCode): void {
 export function tmdbIdOf(ref: string): string | null {
   const raw = ref.trim();
   const prefixed = /^tmdb[-:](\d{1,9})$/i.exec(raw);
-  if (prefixed) return prefixed[1]!;
+  if (prefixed) return prefixed[1] ?? null;
   if (/^\d{1,9}$/.test(raw)) return raw;
   return null;
 }
 
 /** Which servers can play this title at all. */
 export function availablePlayers(ref: string): PlayerId[] {
+  const serial = /^(anime|drama):([a-z0-9]+(?:-[a-z0-9]+)*)$/i.exec(ref.trim());
+  if (serial?.[1]) return [serial[1].toLowerCase() === "anime" ? "anime" : "drama"];
   const tmdb = tmdbIdOf(ref);
   const imdb = /^tt\d{6,}$/i.test(ref.trim());
   const out: PlayerId[] = [];
   for (const server of PLAYERS) {
+    if ((tmdb || imdb) && server.id === "autoembed") out.push(server.id);
     if (tmdb && server.id === "tgvidx") out.push(server.id);
     if ((tmdb || imdb) && server.id === "vidembed") out.push(server.id);
   }
-  return out;
+  return out.sort((a, b) => ["tgvidx", "vidembed", "autoembed"].indexOf(a) - ["tgvidx", "vidembed", "autoembed"].indexOf(b));
 }
 
 /** The server to use: what was asked for when it can play the title, else the best that can. */
@@ -104,7 +110,7 @@ export function resolvePlayer(ref: string, preferred?: PlayerId | null): PlayerI
   const can = availablePlayers(ref);
   if (can.length === 0) return null;
   if (preferred && can.includes(preferred)) return preferred;
-  return can[0]!;
+  return can[0] ?? null;
 }
 
 export type PlaybackOptions = {
@@ -114,7 +120,24 @@ export type PlaybackOptions = {
   /** Seconds to start at, for "continue watching". */
   startAt?: number | undefined;
   color?: string | undefined;
+  server?: number | undefined;
 };
+
+/** AutoEmbed uses IDs for films/shows and exact title slugs for anime/drama. */
+export function autoembedUrl(ref: string, options: PlaybackOptions = {}): string | null {
+  const serial = /^(anime|drama):([a-z0-9]+(?:-[a-z0-9]+)*)$/i.exec(ref.trim());
+  const id = tmdbIdOf(ref) ?? (/^tt\d{6,}$/i.test(ref.trim()) ? ref.trim().toLowerCase() : null);
+  const episode = Math.max(1, Math.floor(options.episode ?? 1));
+  const season = Math.max(1, Math.floor(options.season ?? 1));
+  let url: URL;
+  if (serial?.[1] && serial[2]) {
+    url = new URL(`https://${serial[1].toLowerCase()}.autoembed.cc/embed/${serial[2]}-episode-${episode}`);
+  } else if (id) {
+    url = new URL(`https://player.autoembed.app/embed/${options.season ? `tv/${id}/${season}/${episode}` : `movie/${id}`}`);
+  } else return null;
+  if (options.server && Number.isInteger(options.server) && options.server > 0) url.searchParams.set("server", String(options.server));
+  return url.toString();
+}
 
 /**
  * TGVID X's documented address.
@@ -153,6 +176,7 @@ export function vidembedTitleUrl(ref: string, options: PlaybackOptions = {}): st
 /** The address for a title on a chosen server, or null when that server cannot play it. */
 export function playerUrl(ref: string, player: PlayerId, options: PlaybackOptions = {}): string | null {
   if (!availablePlayers(ref).includes(player)) return null;
+  if (player === "autoembed" || player === "anime" || player === "drama") return autoembedUrl(ref, options);
   if (player === "tgvidx") {
     const tmdb = tmdbIdOf(ref);
     return tmdb ? tgvidxUrl(tmdb, options) : null;

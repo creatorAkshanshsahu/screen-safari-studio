@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { pathId, type CatalogueTitle } from "@/lib/vod-catalogue";
 import { inWishlist, toggleWishlist } from "@/lib/wishlist";
+import { rememberTitle } from "@/lib/title-display";
+import { Button } from "@/components/ui/button";
 
 /**
  * The top of the page: one film, big, with the two buttons that matter.
@@ -46,18 +48,20 @@ export function Hero({ item }: { item: CatalogueTitle }) {
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground md:text-sm">
           {item.year && <span>{item.year}</span>}
           <span className="rounded border border-border px-1.5 py-0.5">HD</span>
-          <span>two servers</span>
+          <span>Movies · Series · Live TV</span>
           <span>Hindi first</span>
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <Link
             to="/watch/$id"
             params={{ id: pathId(item.id) }}
+            search={item.kind === "tv" ? { season: 1, episode: 1 } : {}}
+            onClick={() => rememberTitle(item)}
             className="tv-focus inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground md:text-base"
           >
             <Play className="size-5 fill-current" /> Play Now
           </Link>
-          <button
+          <Button variant="secondary"
             type="button"
             onClick={() => setSaved(toggleWishlist(item.id))}
             aria-pressed={saved}
@@ -65,7 +69,7 @@ export function Hero({ item }: { item: CatalogueTitle }) {
           >
             {saved ? <Check className="size-5" /> : <Plus className="size-5" />}
             {saved ? "In My Wishlist" : "My Wishlist"}
-          </button>
+          </Button>
         </div>
       </div>
     </section>

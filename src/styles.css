@@ -49,13 +49,13 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.5rem;
   /* Glossy crimson identity ported from creatorAkshanshsahu/v.4.9 (docs/ui-crimson-4.9.45.md).
      STREAMR name/logo and layout are unchanged; only the palette, gloss and scrims move. */
-  --abyss: #07040a;
-  --night: #0c0710;
-  --surface: #17101b;
-  --surface-hi: #241528;
+  --abyss: #090b0e;
+  --night: #101418;
+  --surface: #181d23;
+  --surface-hi: #242b33;
   --crimson: #e11d2e;
   --crimson-bright: #ff3448;
   --crimson-deep: #8c0f1c;
@@ -67,24 +67,24 @@
   --card-foreground: #fcf7f8;
   --popover: var(--surface);
   --popover-foreground: #fcf7f8;
-  --primary: var(--crimson);
+  --primary: oklch(0.65 0.25 345);
   --primary-foreground: #fcf7f8;
   --secondary: oklch(1 0 0 / 14%);
   --secondary-foreground: #fcf7f8;
   --muted: var(--surface-hi);
   --muted-foreground: #c4b4ba;
-  --accent: var(--crimson-bright);
+  --accent: oklch(0.84 0.13 195);
   --accent-foreground: #fcf7f8;
   --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: #fcf7f8;
-  --live: var(--crimson-bright);
-  --focus: var(--crimson-bright);
+  --live: var(--accent);
+  --focus: var(--accent);
   --scrim: var(--abyss);
-  --border: rgb(255 52 72 / 0.25);
+  --border: oklch(1 0 0 / 16%);
   --input: oklch(1 0 0 / 15%);
   --ring: #fcf7f8;
-  --brand-from: var(--crimson-bright);
-  --brand-to: var(--crimson);
+  --brand-from: var(--accent);
+  --brand-to: var(--primary);
   --brand-deep: var(--crimson-deep);
   /* Three-stop lacquer gradient (bright -> primary -> deep) with a near-white specular rim. */
   --gradient-brand: linear-gradient(90deg, var(--brand-from) 0%, var(--brand-to) 55%, var(--brand-deep) 100%);
@@ -92,12 +92,14 @@
     linear-gradient(0deg, var(--background) 0%, transparent 35%);
   --gradient-player: linear-gradient(0deg, oklch(0 0 0 / 90%) 0%, transparent 45%),
     linear-gradient(180deg, oklch(0 0 0 / 70%) 0%, transparent 25%);
-  --shadow-focus: 0 0 0 2px var(--focus), 0 0 24px var(--focus), 0 0 48px -6px var(--primary);
+  --shadow-focus: 0 0 0 2px var(--focus), 0 8px 28px oklch(0 0 0 / 40%);
+  --glass-background: linear-gradient(145deg, oklch(1 0 0 / 12%), oklch(1 0 0 / 3%)), oklch(0.18 0.01 250 / 72%);
+  --glass-shadow: inset 0 1px 0 oklch(1 0 0 / 18%), 0 8px 28px oklch(0 0 0 / 20%);
   --player-text: #fcf7f8;
   --player-muted: #c4b4ba;
-  --player-surface: rgb(23 16 27 / 0.82);
-  --player-surface-hover: rgb(36 21 40 / 0.95);
-  --player-border: rgb(255 52 72 / 0.23);
+  --player-surface: oklch(0.2 0.01 250 / 72%);
+  --player-surface-hover: oklch(0.3 0.01 250 / 90%);
+  --player-border: var(--border);
   --player-shade: var(--abyss);
   --player-overlay: linear-gradient(180deg, rgb(7 4 10 / 0.85), transparent 24%, transparent 38%, rgb(7 4 10 / 0.85) 76%, var(--player-shade));
   --player-panel-shadow: 0 20px 80px oklch(0 0 0 / 50%);
@@ -111,8 +113,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
-  h1 { text-shadow: 0 0 18px var(--primary), 0 0 40px rgb(255 52 72 / 0.4); }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0; }
+  h1 { text-shadow: none; }
 }
 
 @utility bg-hero-scrim { background: var(--gradient-hero); }
@@ -128,7 +130,8 @@
   &:hover, &:focus-visible { transform: scale(1.06); box-shadow: var(--shadow-focus); z-index: 10; }
 }
 @utility glass {
-  background: rgb(23 16 27 / 0.55);
+  background: var(--glass-background);
+  box-shadow: var(--glass-shadow);
   border: 1px solid var(--color-border);
   backdrop-filter: blur(24px) saturate(1.4);
 }
@@ -145,11 +148,15 @@ a:focus-visible, button:focus-visible {
 @media (min-width: 1600px) {
   body { font-size: 20px; }
   header nav a { font-size: 20px; padding: 14px 28px; }
-  main > section:first-of-type { height: 65vh; min-height: 560px; }
+  main > section:first-of-type:not(.catalogue-section) { height: 65vh; min-height: 560px; }
   .tv-focus.w-64 { width: 360px; }
   .tv-focus.w-32 { width: 240px; }
   button { min-height: 48px; min-width: 48px; }
 }
+
+.title-player-header { background: var(--glass-background); box-shadow: var(--glass-shadow); backdrop-filter: blur(28px); }
+.title-player-toolbar { background: var(--glass-background); border-top: 1px solid var(--border); backdrop-filter: blur(28px); }
+.platform-link { border: 1px solid var(--border); background: var(--glass-background); box-shadow: var(--glass-shadow); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

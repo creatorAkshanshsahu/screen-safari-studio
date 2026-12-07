@@ -1,4 +1,9 @@
 # STREAMR design
+- [ ] Refresh shared liquid-glass styling and STREAMR creator branding.
+- [ ] Add AutoEmbed movie, series, anime, and drama player addresses with tests.
+- [ ] Show title names instead of raw TMDB IDs and preserve episode controls.
+- [ ] Add home movie/series genres and platform browsing.
+- [ ] Verify maxTV, Fusion, and Jio provider selection and real channel playback.
 - [x] Finish STREAMR branding and icon.
 - [x] Make the home, channel, movie, and series screens comfortable on TV and laptop.
 - [x] Verify TV and laptop layouts and selection controls.

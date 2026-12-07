@@ -46,7 +46,7 @@ export const Route = createFileRoute("/live")({
  * several is how the guide once filled with channels from two sources and no sign of which were
  * supposed to work. A tab each, and the tab says why it is empty when it is.
  */
-type LiveSource = "tg" | "tatatv" | "sony" | "fusion4k" | "maxtv";
+type LiveSource = "tg" | "tatatv" | "sony" | "fusion4k" | "maxtv" | "jio";
 
 /**
  * A tab per subscription.
@@ -62,6 +62,7 @@ const SOURCES: Array<{ id: LiveSource; label: string; query: string }> = [
   { id: "sony", label: "sony", query: "source=tgtv&playlist=tg" },
   { id: "fusion4k", label: "fusion4k", query: "source=maxtv&account=fusion4k" },
   { id: "maxtv", label: "maxTV", query: "source=maxtv&account=maxtv" },
+  { id: "jio", label: "Jio TV", query: "source=jio" },
 ];
 
 /**
@@ -1059,11 +1060,11 @@ export function LivePlayerContent({
          * One tab per source. Never one list with both in it: a merged guide is how this page once
          * filled with Jio and maxTV entries and no way to tell which were supposed to work.
          */}
-        <div className="mb-3 flex items-center gap-1.5" role="tablist" aria-label="Channel source">
+        <div className="no-scrollbar mb-3 flex items-center gap-1.5 overflow-x-auto py-2" role="tablist" aria-label="Channel source">
           {SOURCES.map((entry) => {
             const active = entry.id === source;
             return (
-              <button
+              <Button variant="secondary"
                 key={entry.id}
                 type="button"
                 role="tab"
@@ -1074,7 +1075,7 @@ export function LivePlayerContent({
                 }`}
               >
                 {entry.label}
-              </button>
+              </Button>
             );
           })}
         </div>

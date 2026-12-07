@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import logoMark from "@/assets/logo-mark-cyber.png";
+import logoMark from "@/assets/streamr-glass-logo.png";
 import { NavSearch } from "@/components/tv/NavSearch";
 import { DEFAULT_LANGUAGE, LANGUAGES, readLanguage, writeLanguage, type LangCode } from "@/lib/players";
 
@@ -9,7 +9,7 @@ const tabs = [
   { to: "/movies", label: "Movies" },
   { to: "/series", label: "Series" },
   { to: "/upcoming", label: "Upcoming" },
-  { to: "/channels", label: "Live TV" },
+  { to: "/live", label: "Live TV" },
 ] as const;
 
 /**
@@ -24,10 +24,10 @@ export function TopNav() {
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 flex flex-wrap items-center gap-3 px-4 py-3 md:flex-nowrap md:px-10 md:py-4">
+    <header className="glass fixed inset-x-0 top-0 z-40 flex flex-wrap items-center gap-3 px-4 py-3 md:flex-nowrap md:px-10 md:py-4">
       <Link to="/" className="flex shrink-0 items-center gap-2.5">
         <img src={logoMark} alt="STREAMR logo" width={1024} height={1024} loading="lazy" className="size-8 shrink-0 md:size-9" />
-        <span className="text-brand font-display text-xl font-bold md:text-2xl">STREAMR</span>
+        <span className="flex flex-col"><span className="font-display text-xl font-bold md:text-2xl">STREAMR</span><span className="text-[9px] text-muted-foreground">by Akshansh Sahu</span></span>
       </Link>
 
       <nav className="glass no-scrollbar order-3 flex w-full gap-1 overflow-x-auto rounded-full p-1 md:order-none md:mx-4 md:w-auto">
