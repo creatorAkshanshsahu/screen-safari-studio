@@ -29,10 +29,12 @@ import {
 export const Route = createFileRoute("/channels")({
   head: () => ({
     meta: [
-      { title: "Live TV — Streamr" },
+      { title: "Channel Guide — Streamr" },
       { name: "description", content: "Live channels, playing through the TG TV player." },
-      { property: "og:title", content: "Live TV — Streamr" },
+      { property: "og:title", content: "Channel Guide — Streamr" },
+      { property: "og:description", content: "Live channels, playing through the TG TV player." },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ChannelsPage,
