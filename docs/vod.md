@@ -1,110 +1,61 @@
-# Films and shows: two documented players, one catalogue
+# Movies, series, anime and drama
 
-Everything on this page is somebody else's contract, written down by them and followed here. No
-scraping of players, no guessed parameters.
+## Catalogue sources
 
-## The players
+The browser calls only our same-origin `/api/vod/*` routes. The server does the upstream requests and caches JSON for 15 minutes, so a browser CORS failure cannot make the catalogue disappear.
 
-### TGVID X — server 1 (the default)
+| Catalogue            | Primary data                                         | Fallback                                             |
+| -------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Movies               | `https://embed.theogpiratebot.online/api/v1/catalog` | TMDB public discover pages, then bundled movie rails |
+| Series, anime, drama | TVMaze's free public JSON catalogue                  | bundled movie rails remain visible on Home           |
 
-Documentation: <https://tgvidx.lovable.app/docs>
+The pirate catalogue is normalized from its JSON payload into title, TMDB/IMDb reference, release year, synopsis, rating, genre, poster and backdrop fields when provided. TVMaze supplies show names, genres, years, posters, summaries, ratings and IMDb references. Anime/drama items are given title slugs for their documented embed routes. No OMDb key or user credentials are needed.
 
-```
-https://tgvidx.lovable.app/embed/movie/{tmdbId}
-https://tgvidx.lovable.app/embed/tv/{tmdbId}/{season}/{episode}
-```
+## API routes
 
-Parameters this app uses, all from that page:
-
-| Parameter | What we send | Why |
-|---|---|---|
-| `color` | `e11d2e` | the app's accent |
-| `lang` | `hi` by default | "Preferred audio language… picks a server and audio track in that language when available; Hindi-dub servers are listed first" |
-| `t` | seconds | resume: "Start the video at a specific time" |
-
-TGVID X takes **TMDB ids only**. It also posts playback events
-(`{ type: "TGFLIX_EVENT", event: "timeupdate", tmdbId, currentTime, duration }`) to the page that
-frames it, which is how **Resume** and *Start over* work here: the position is kept per title and per
-episode under `streamr.watch.v1.<ref>[:s<s>e<e>]`, and the next open sends `?t=`.
-
-### VidEmbed — server 2
-
-Documentation: <https://vidembed.sumanonline.com/auto>
-
-```
-https://vidembed.sumanonline.com/auto?type=movie|tv&id={tmdb|imdb}&embed=1&brand=Streamr&color=…
-```
-
-It takes a **TMDB id or an IMDb id**, which is the reason it stays: a title known only as `tt1375666`
-can play here and nowhere else. It has no language parameter — checked, not assumed: `lang`,
-`language`, `audio` and `audio=hi` are all ignored, so the audio menu inside its own player is the
-only switch, and it only lists what the file carries.
-
-### Choosing between them
-
-`availablePlayers(ref)` decides, and the page never makes a viewer find out by clicking:
-
-| title id | servers | default |
-|---|---|---|
-| `tmdb:1726` | TGVID X, VidEmbed | TGVID X |
-| `tt1375666` | VidEmbed | VidEmbed |
-
-## The catalogue
-
-The home page shows **films by category**, one rail per genre, every poster a link to
-`/watch/tmdb-<id>`.
-
-```
-GET /api/vod/catalogue?genres=28,35&kind=movie
-```
-
-```json
-{
-  "ok": true,
-  "kind": "movie",
-  "source": "tmdb",
-  "rails": [{ "id": "28", "label": "Action", "items": [{ "id": "tmdb:1726", "name": "Iron Man", "year": 2008, "poster": "https://media.themoviedb.org/t/p/w500/…jpg", "kind": "movie" }] }]
-}
-```
-
-- **Read on the server**, because themoviedb.org sends no CORS headers and a browser cannot read it.
-  `src/lib/vod-gateway.ts` fetches `https://www.themoviedb.org/discover/{kind}?with_genres={id}&sort_by=vote_count.desc`,
-  parses the cards, and caches each genre for six hours.
-- **No API key.** The public website is the catalogue; asking the person who runs this app to create
-  a TMDB key would be asking them to do something they have said they cannot do.
-- **Never empty.** If TMDB refuses, the rails come from the ids bundled in
-  `src/lib/vod-catalogue.ts` — every one of them lifted from a page this project actually fetched —
-  and `source` says `bundle` so the page can be honest about it.
-- Genres: Action `28`, Comedy `35`, Sci-Fi `878`, Horror `27`, Animation `16`, Drama `18`, Crime `80`,
-  Romance `10749`.
-
-## Finding something
-
-Searching is **by name**, never by id:
-
-```
+```text
+GET /api/vod/catalogue?kind=movie
+GET /api/vod/catalogue?kind=tv
+GET /api/vod/catalogue?kind=anime
+GET /api/vod/catalogue?kind=drama
+GET /api/vod/trending?kind=movie
+GET /api/vod/most-watched?kind=movie
+GET /api/vod/new-releases?kind=movie
+GET /api/vod/upcoming?kind=movie
 GET /api/vod/search?q=one%20piece
 ```
 
-The server reads TMDB's own search page and returns titles with posters, years and kinds. Nothing on
-screen ever prints a TMDB or IMDb id: the id is how the *player* addresses a title, so it lives in the
-address bar and in `/api` responses, not in a field somebody has to read.
+`/api/vod/catalogue` returns genre rails when source metadata has genres, plus an all-titles rail. Movies without genre metadata still appear in **All Movies** and in the ranked catalogue rail; the public TMDB pages are a no-key fallback for genre categories. The bundled sample rails keep the Home screen populated if upstream sources fail. `most-watched` is a popularity/rating-ranked catalogue rail; upstream services do not expose verified play counts to this app.
 
-The other two lists a streaming site needs are the same shape:
+Release dates are filtered into **New Releases** (released) and **Coming Soon** (future) where the source provides dates. Recently viewed is a local, per-browser history stored as `streamr.recent.v1`; it is never sent to the catalogue services.
 
-| Endpoint | Rail |
-|---|---|
-| `/api/vod/trending?kind=movie\|tv` | what the site calls popular |
-| `/api/vod/upcoming?kind=movie\|tv` | what the site calls coming soon |
+## Playback endpoints
 
-## Paths
+The visible player controls are always **Server 1** and **Server 2**. Provider names and media IDs are not printed in the player chrome; IDs are carried in the watch route and provider request.
 
-| Path | Meaning |
-|---|---|
-| `/watch/tmdb-1726` | a film, by TMDB id |
-| `/watch/tmdb-94605?season=2&episode=3` | an episode |
-| `/watch/tt1375666` | a title known only by IMDb id (VidEmbed) |
-| `/watch/2524` | **a live channel** — a bare number is never a film |
+### Movies and TV
 
-`tmdb:1726` and `tmdb-1726` are the same id: the colon form is canonical in memory, the hyphen form in
-paths, because a route segment escapes a colon (`tmdb%3A1726`) and that reads badly in a link.
+```text
+https://player.autoembed.app/embed/movie/{tmdb-or-imdb-id}?server=1|2
+https://player.autoembed.app/embed/tv/{tmdb-or-imdb-id}/{season}/{episode}?server=1|2
+```
+
+IMDb references keep the required `tt` prefix. TMDB references have the app's `tmdb:` prefix stripped before they are sent to the embed.
+
+### Anime
+
+```text
+https://anime.autoembed.cc/embed/{title-slug}-episode-{episode}
+```
+
+### Drama
+
+```text
+https://drama.autoembed.cc/embed/{title-slug}-episode-{episode}?server=3|4
+```
+
+The anime/drama catalogue uses the show title and year to build a readable slug. Episode selection starts at episode 1 and can be changed in the player controls.
+
+## Home screen
+
+Home contains the featured title, Most Watched, New Releases, Recently Viewed, movie genre rails, all series, anime and drama categories, and Coming Soon when release dates are available. Posters and the hero backdrop/synopsis/rating come from the catalogue data; cards remain clickable when a title has no poster.

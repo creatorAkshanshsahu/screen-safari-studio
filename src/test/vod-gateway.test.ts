@@ -1,25 +1,110 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `/api/vod/catalogue` — the home page's rails, assembled where TMDB can be read.
- *
- * The browser cannot read themoviedb.org (no CORS header), which is why this endpoint exists at all.
- * What matters is that it never hands the page an empty guide: a refused read falls back to the ids
- * the bundle carries, and says which source answered.
- */
+type TestTitle = {
+  id?: string;
+  name?: string;
+  kind?: string;
+  overview?: string;
+  rating?: number;
+  backdrop?: string;
+};
+type TestRail = { label: string; items: TestTitle[] };
+type ApiBody = { ok?: boolean; source?: string; rails?: TestRail[]; items?: TestTitle[] };
 
-const PAGE = `
-  <div class="card"><a href="/movie/1726-iron-man"><img src="https://media.themoviedb.org/t/p/w220_and_h330_face/78lPtwv72eTNqFW9COBYI0dWDJa.jpg" alt="Iron Man"></a>
-    <span class="release_date">May 2, 2008</span></div>
-  <div class="card"><a href="/movie/801688-2898"><img src="https://media.themoviedb.org/t/p/w220_and_h330_face/xRKmgcRUpjDubuWdHWpnXsdytY5.jpg" alt="Kalki 2898-AD"></a>
-    <span class="release_date">2024-06-26</span></div>
-`;
+const BOT = {
+  ok: true,
+  generatedAt: "2026-11-13T00:00:00Z",
+  movies: [
+    {
+      tmdbId: 1726,
+      type: "movie",
+      title: "Iron Man",
+      year: 2008,
+      overview: "A hero in a suit.",
+      rating: 7.9,
+      poster: "https://img.example/iron-poster.jpg",
+      backdrop: "https://img.example/iron-backdrop.jpg",
+      genres: ["Action"],
+    },
+    {
+      tmdbId: 359410,
+      type: "movie",
+      title: "The Martian",
+      year: 2015,
+      rating: 8.0,
+      poster: "https://img.example/martian.jpg",
+      genres: ["Adventure"],
+    },
+  ],
+};
+const TVMAZE = [
+  {
+    name: "Person of Interest",
+    premiered: "2011-09-22",
+    genres: ["Action", "Crime"],
+    rating: { average: 8.8 },
+    image: { medium: "https://tvmaze.example/poi.jpg" },
+    externals: { imdb: "tt1839578" },
+    summary: "Crime series",
+  },
+  {
+    name: "One Piece",
+    premiered: "1999-10-20",
+    genres: ["Action", "Anime"],
+    rating: { average: 8.7 },
+    image: { medium: "https://tvmaze.example/one-piece.jpg" },
+    externals: { imdb: "tt0388629" },
+    summary: "<p>Anime series</p>",
+  },
+  {
+    name: "Kissed by the Rain",
+    premiered: "2024-04-01",
+    genres: ["Drama"],
+    rating: { average: 7.4 },
+    image: { medium: "https://tvmaze.example/drama.jpg" },
+    externals: { imdb: "tt1234567" },
+    summary: "Romantic drama",
+  },
+];
 
-async function ask(query = ""): Promise<{ status: number; body: any }> {
+async function ask(path: string): Promise<{ status: number; body: ApiBody }> {
   const { maybeHandleVodRequest } = await import("@/lib/vod-gateway");
-  const response = await maybeHandleVodRequest(new Request(`https://app.test/api/vod/catalogue${query}`));
+  const response = await maybeHandleVodRequest(new Request(`https://app.test/api/vod/${path}`));
   expect(response).not.toBeNull();
-  return { status: response!.status, body: await response!.json() };
+  return { status: response!.status, body: (await response!.json()) as ApiBody };
+}
+
+function mockSources() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (target: RequestInfo | URL) => {
+      const address = String(target);
+      if (address.includes("api/v1/catalog"))
+        return new Response(JSON.stringify(BOT), { status: 200 });
+      if (address.includes("api.tvmaze.com/shows"))
+        return new Response(JSON.stringify(TVMAZE), { status: 200 });
+      if (address.includes("api.tvmaze.com/search"))
+        return new Response(JSON.stringify([]), { status: 200 });
+      if (address.includes("v2.sg.media-imdb.com"))
+        return new Response(
+          JSON.stringify({
+            d: [
+              {
+                id: "tt1375666",
+                l: "Inception",
+                qid: "feature",
+                y: 2010,
+                i: { imageUrl: "https://img.example/inception.jpg" },
+              },
+              { id: "tt0903747", l: "Breaking Bad", qid: "tvSeries", y: 2008 },
+            ],
+          }),
+          { status: 200 },
+        );
+      if (address.includes("themoviedb.org")) return new Response("", { status: 503 });
+      return new Response("{}", { status: 200 });
+    }),
+  );
 }
 
 beforeEach(() => {
@@ -28,48 +113,86 @@ beforeEach(() => {
 });
 
 describe("/api/vod/catalogue", () => {
-  it("returns a rail per genre, read from TMDB on the server", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(PAGE, { status: 200 })));
-    const { status, body } = await ask("?genres=28,35");
+  it("returns the pirate-bot JSON catalogue with its real metadata", async () => {
+    mockSources();
+    const { status, body } = await ask("catalogue?kind=movie");
     expect(status).toBe(200);
-    expect(body.source).toBe("tmdb");
-    expect(body.rails.map((r: any) => r.label)).toEqual(["Action", "Comedy"]);
-    expect(body.rails[0].items[0]).toMatchObject({ id: "tmdb:1726", name: "Iron Man", year: 2008 });
+    expect(body.source).toBe("piratebot");
+    const allMovies = body.rails?.find((rail) => rail.label === "All Movies");
+    expect(allMovies?.items[0]).toMatchObject({
+      id: "tmdb:1726",
+      name: "Iron Man",
+      overview: "A hero in a suit.",
+      rating: 7.9,
+      backdrop: "https://img.example/iron-backdrop.jpg",
+    });
+    expect(allMovies?.items.some((item) => item.name === "Inception")).toBe(true);
+    expect(body.rails?.some((rail) => rail.label === "Sci-Fi" && rail.items.length > 0)).toBe(true);
+    expect(body.rails?.some((rail) => rail.label === "Documentary" && rail.items.length > 0)).toBe(
+      true,
+    );
   });
 
-  it("asks TMDB for the genre and the kind, and nothing that needs a key", async () => {
-    const fetchMock = vi.fn(async (_url: RequestInfo | URL) => new Response(PAGE, { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await ask("?genres=28&kind=tv");
-    const asked = new URL(String(fetchMock.mock.calls[0]![0]));
-    expect(asked.pathname).toBe("/discover/tv");
-    expect(asked.searchParams.get("with_genres")).toBe("28");
-    expect(asked.toString()).not.toContain("api_key");
+  it("returns populated series, anime and drama rails from TVMaze JSON", async () => {
+    mockSources();
+    const series = await ask("catalogue?kind=tv");
+    const anime = await ask("catalogue?kind=anime");
+    const drama = await ask("catalogue?kind=drama");
+    expect(
+      series.body.rails
+        ?.flatMap((rail) => rail.items)
+        .some((item) => item.name === "Person of Interest"),
+    ).toBe(true);
+    expect(anime.body.rails?.[0]?.items[0]).toMatchObject({
+      id: "anime:one-piece-1999",
+      kind: "anime",
+    });
+    expect(drama.body.rails?.[0]?.items[0]).toMatchObject({
+      id: "drama:kissed-by-the-rain-2024",
+      kind: "drama",
+    });
   });
 
-  it("falls back to the bundle's own ids when TMDB refuses, rather than to an empty page", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 503 })));
-    const { body } = await ask("?genres=28");
-    expect(body.source).toBe("bundle");
-    expect(body.rails[0].items.length).toBeGreaterThan(0);
-    expect(body.rails[0].items[0].id).toMatch(/^tmdb:\d+$/);
-  });
-
-  it("survives a network that throws", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      throw new TypeError("Failed to fetch");
-    }));
-    const { body } = await ask("?genres=28,35");
+  it("keeps the site populated if both external JSON services refuse the request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    const { body } = await ask("catalogue?kind=movie");
     expect(body.ok).toBe(true);
-    expect(body.rails.length).toBeGreaterThan(0);
+    expect(body.source).toBe("bundle");
+    expect(body.rails?.length).toBeGreaterThan(0);
+    expect(body.rails?.some((rail) => rail.items.length > 0)).toBe(true);
   });
 
-  it("ignores genres it does not know, and answers other paths with null", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(PAGE, { status: 200 })));
-    const { body } = await ask("?genres=28,nonsense");
-    expect(body.rails.map((r: any) => r.id)).toEqual(["28"]);
+  it("finds film and series titles by name, including IMDb suggestion results", async () => {
+    mockSources();
+    const film = await ask("search?q=Inception");
+    expect(film.body.items).toContainEqual(
+      expect.objectContaining({ id: "tt1375666", name: "Inception", kind: "movie" }),
+    );
+    const series = await ask("search?q=Breaking%20Bad");
+    expect(series.body.items).toContainEqual(
+      expect.objectContaining({ id: "tt0903747", name: "Breaking Bad", kind: "tv" }),
+    );
+  });
 
+  it("exposes new releases and popular titles as distinct data rails", async () => {
+    mockSources();
+    const popular = await ask("most-watched?kind=movie");
+    expect(popular.body.items?.length).toBeGreaterThanOrEqual(2);
+    expect(popular.body.items?.[0]?.name).toBe("The Martian");
+    const releases = await ask("new-releases?kind=movie");
+    expect(releases.body.ok).toBe(true);
+    expect(Array.isArray(releases.body.items)).toBe(true);
+  });
+
+  it("ignores unknown paths", async () => {
     const { maybeHandleVodRequest } = await import("@/lib/vod-gateway");
-    expect(await maybeHandleVodRequest(new Request("https://app.test/api/live/channels"))).toBeNull();
+    expect(
+      await maybeHandleVodRequest(new Request("https://app.test/api/live/channels")),
+    ).toBeNull();
   });
 });

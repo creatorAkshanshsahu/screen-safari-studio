@@ -18,19 +18,18 @@ import {
 } from "@/lib/tg-tv";
 
 /**
- * Live TV, the version that plays.
- *
- * Everything below is TG TV's: their channel list (`/api/public/channels`, CORS open, 1330 Hindi
- * channels with logos and categories) and their player (`/embed/{id}`). Selecting a channel starts
- * it — one click, no handshake, no MAC address, no sweep of auth shapes. Their docs also say the
- * streams are geo-restricted to India by the upstream CDN, which is worth knowing before blaming the
- * page.
+ * Browse TG TV's public channel list and open its player in an embed. A listed channel does not
+ * guarantee a currently available stream; the upstream provider controls availability and
+ * geo-restrictions. The standalone link remains available if the embedded player does not load.
  */
 export const Route = createFileRoute("/channels")({
   head: () => ({
     meta: [
       { title: "Live TV — Streamr" },
-      { name: "description", content: "Live channels, playing through the TG TV player." },
+      {
+        name: "description",
+        content: "Browse live channels and open them through the TG TV player.",
+      },
       { property: "og:title", content: "Live TV — Streamr" },
       { property: "og:type", content: "website" },
     ],
@@ -42,7 +41,11 @@ export function ChannelsPage() {
   const [lang, setLang] = useState(DEFAULT_TG_LANGUAGE);
   const [category, setCategory] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [catalogue, setCatalogue] = useState<TgCatalogue>({ count: 0, categories: [], channels: [] });
+  const [catalogue, setCatalogue] = useState<TgCatalogue>({
+    count: 0,
+    categories: [],
+    channels: [],
+  });
   const [current, setCurrent] = useState<TgChannel | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
@@ -58,7 +61,9 @@ export function ChannelsPage() {
         setCatalogue(next);
         setState(next.channels.length > 0 ? "ready" : "failed");
         setCategory(null);
-        setCurrent((held) => (held && next.channels.some((c) => c.id === held.id) ? held : (next.channels[0] ?? null)));
+        setCurrent((held) =>
+          held && next.channels.some((c) => c.id === held.id) ? held : (next.channels[0] ?? null),
+        );
       } catch {
         if (!cancelled) setState("failed");
       }
@@ -86,11 +91,13 @@ export function ChannelsPage() {
               ? "Reading the channel list…"
               : state === "failed"
                 ? "The channel list did not answer. Try another language."
-                : `${catalogue.count} ${TG_LANGUAGES.find((l) => l.value === lang)?.label ?? ""} channels · playing through the TG TV player`}
+                : `${catalogue.count} ${TG_LANGUAGES.find((l) => l.value === lang)?.label ?? ""} channels · TG TV player`}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label htmlFor="channel-search" className="sr-only">Find a channel</label>
+          <label htmlFor="channel-search" className="sr-only">
+            Find a channel
+          </label>
           <div className="glass flex items-center gap-2 rounded-full px-3 py-2">
             <Search className="size-4 text-muted-foreground" />
             <input
@@ -110,7 +117,10 @@ export function ChannelsPage() {
         label="Category"
         value={category ?? ""}
         onChange={(next) => setCategory(next || null)}
-        options={[{ value: "", label: "All" }, ...catalogue.categories.map((name) => ({ value: name, label: name }))]}
+        options={[
+          { value: "", label: "All" },
+          ...catalogue.categories.map((name) => ({ value: name, label: name })),
+        ]}
       />
 
       <div className="space-y-4 px-0 pt-2">
@@ -123,7 +133,13 @@ export function ChannelsPage() {
                   data-testid="channel-frame"
                   src={tgEmbedUrl(current.id)}
                   title={current.name}
-                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    border: 0,
+                  }}
                   allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                   allowFullScreen
                 />
@@ -159,20 +175,29 @@ export function ChannelsPage() {
             >
               <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-black/40">
                 {channel.logo ? (
-                  <img src={channel.logo} alt="" loading="lazy" className="max-h-10 max-w-10 object-contain" />
+                  <img
+                    src={channel.logo}
+                    alt=""
+                    loading="lazy"
+                    className="max-h-10 max-w-10 object-contain"
+                  />
                 ) : (
                   <Radio className="size-5 text-muted-foreground" />
                 )}
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-xs font-bold md:text-sm">{channel.name}</span>
-                <span className="block truncate text-[10px] text-muted-foreground">{channel.category}</span>
+                <span className="block truncate text-[10px] text-muted-foreground">
+                  {channel.category}
+                </span>
               </span>
             </button>
           ))}
         </div>
         {state === "ready" && channels.length === 0 && (
-          <p className="px-4 text-sm text-muted-foreground md:px-12">No channel matches that name here.</p>
+          <p className="px-4 text-sm text-muted-foreground md:px-12">
+            No channel matches that name here.
+          </p>
         )}
       </div>
     </main>

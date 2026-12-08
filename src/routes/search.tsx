@@ -3,11 +3,8 @@ import { TopNav } from "@/components/tv/TopNav";
 import { PosterGrid, useSearch } from "@/components/tv/PosterRail";
 
 /**
- * Searching by name.
- *
- * This page replaces the box that asked for a TMDB or IMDb id. Nobody knows an id; everybody knows
- * "one piece". The query goes to `/api/vod/search`, which reads TMDB's own search page on the
- * server, so the results are the catalogue's own titles rather than a guess.
+ * Search by title name. The same-origin API combines name suggestions and TV metadata with bundled
+ * titles, so the page stays useful when an external catalogue is temporarily unreachable.
  */
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>): { q: string } => ({

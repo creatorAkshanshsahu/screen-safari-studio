@@ -6,9 +6,9 @@
  *   GET https://livetgtv.lovable.app/api/public/channels?lang=hindi&category=Movies&q=sony
  *   → { count, categories[], channels[{ id, name, category, language, logo, embed, watch }] }
  *
- * It carries **1330 Hindi channels** with logos, which is more than this app has ever managed to
- * serve from a portal, and its embed plays them without a MAC address, a handshake or a token
- * sweep. Every channel is one iframe away:
+ * It carries **1330 Hindi channels** with logos. Its embed endpoint lets this app open the provider's
+ * player without a MAC address, handshake or token sweep. The directory response does not guarantee
+ * that every upstream stream is currently available or playable in every region.
  *
  *   https://livetgtv.lovable.app/embed/{id}?colour=%23e11d2e
  *
@@ -49,7 +49,9 @@ export const TG_LANGUAGES: Array<{ value: string; label: string }> = [
 
 export const DEFAULT_TG_LANGUAGE = "hindi";
 
-export function channelsEndpoint(options: { lang?: string; category?: string; q?: string } = {}): string {
+export function channelsEndpoint(
+  options: { lang?: string; category?: string; q?: string } = {},
+): string {
   const url = new URL(`${TG_TV_BASE}/api/public/channels`);
   if (options.lang) url.searchParams.set("lang", options.lang);
   if (options.category) url.searchParams.set("category", options.category);

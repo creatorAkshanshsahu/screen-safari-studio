@@ -1,4 +1,10 @@
-import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,16 +31,47 @@ const CHANNELS = {
   languages: ["Hindi"],
   categories: ["Entertainment", "Movies", "News"],
   channels: [
-    { id: "sl-sony-hd", name: "SET HD", category: "Entertainment", language: "Hindi", logo: "https://img/sony.png", embed: "https://livetgtv.lovable.app/embed/sl-sony-hd", watch: "" },
-    { id: "jo-165", name: "Zee Cinema HD", category: "Movies", language: "Hindi", logo: "https://img/zee.png", embed: "https://livetgtv.lovable.app/embed/jo-165", watch: "" },
-    { id: "jo-177", name: "ABP News", category: "News", language: "Hindi", logo: "", embed: "", watch: "" },
+    {
+      id: "sl-sony-hd",
+      name: "SET HD",
+      category: "Entertainment",
+      language: "Hindi",
+      logo: "https://img/sony.png",
+      embed: "https://livetgtv.lovable.app/embed/sl-sony-hd",
+      watch: "",
+    },
+    {
+      id: "jo-165",
+      name: "Zee Cinema HD",
+      category: "Movies",
+      language: "Hindi",
+      logo: "https://img/zee.png",
+      embed: "https://livetgtv.lovable.app/embed/jo-165",
+      watch: "",
+    },
+    {
+      id: "jo-177",
+      name: "ABP News",
+      category: "News",
+      language: "Hindi",
+      logo: "",
+      embed: "",
+      watch: "",
+    },
   ],
 };
 
 function renderChannels() {
   const rootRoute = createRootRoute();
-  const page = createRoute({ getParentRoute: () => rootRoute, path: "/channels", component: () => <ChannelsPage /> });
-  const router = createRouter({ routeTree: rootRoute.addChildren([page]), history: createMemoryHistory({ initialEntries: ["/channels"] }) });
+  const page = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/channels",
+    component: () => <ChannelsPage />,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([page]),
+    history: createMemoryHistory({ initialEntries: ["/channels"] }),
+  });
   render(<RouterProvider router={router as never} />);
 }
 
@@ -45,7 +82,10 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (target: string) => {
       if (String(target).includes("/api/public/channels")) {
-        return new Response(JSON.stringify(CHANNELS), { status: 200, headers: { "content-type": "application/json" } });
+        return new Response(JSON.stringify(CHANNELS), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
       }
       return new Response("{}", { status: 200 });
     }),
@@ -56,7 +96,9 @@ describe("the channel list", () => {
   it("asks their documented endpoint, in Hindi, with no key", () => {
     const url = channelsEndpoint({ lang: "hindi" });
     expect(url).toBe("https://livetgtv.lovable.app/api/public/channels?lang=hindi");
-    expect(channelsEndpoint({ lang: "tamil", category: "Movies", q: "zee" })).toContain("category=Movies");
+    expect(channelsEndpoint({ lang: "tamil", category: "Movies", q: "zee" })).toContain(
+      "category=Movies",
+    );
     expect(DEFAULT_TG_LANGUAGE).toBe("hindi");
   });
 
@@ -83,7 +125,9 @@ describe("the channel list", () => {
     const catalogue = normalizeChannels(CHANNELS);
     expect(inCategory(catalogue, "Movies").map((c) => c.name)).toEqual(["Zee Cinema HD"]);
     expect(inCategory(catalogue, null)).toHaveLength(3);
-    expect(matchingChannels(catalogue.channels, "zee").map((c) => c.name)).toEqual(["Zee Cinema HD"]);
+    expect(matchingChannels(catalogue.channels, "zee").map((c) => c.name)).toEqual([
+      "Zee Cinema HD",
+    ]);
     expect(matchingChannels(catalogue.channels, "  ")).toHaveLength(3);
   });
 });
@@ -93,7 +137,7 @@ describe("the Live TV page", () => {
     renderChannels();
     await waitFor(() => expect(screen.getAllByTestId("channel-card").length).toBe(3));
     expect(screen.getByText("Zee Cinema HD")).toBeTruthy();
-    expect(screen.getByText(/playing through the TG TV player/)).toBeTruthy();
+    expect(screen.getByText(/TG TV player/)).toBeTruthy();
   });
 
   it("starts playing the first channel, and switches on one click", async () => {
@@ -123,7 +167,10 @@ describe("the Live TV page", () => {
   });
 
   it("says so when the list will not answer, instead of showing an empty box", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 503 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("no", { status: 503 })),
+    );
     renderChannels();
     await waitFor(() => expect(screen.getByText(/did not answer/)).toBeTruthy());
   });

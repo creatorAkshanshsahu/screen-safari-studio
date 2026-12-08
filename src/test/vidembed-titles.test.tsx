@@ -1,4 +1,10 @@
-import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -22,7 +28,11 @@ import { looksLikeLiveChannel } from "@/routes/watch.$id";
 /** The box navigates, so it is rendered inside a router too. */
 function renderBox() {
   const rootRoute = createRootRoute();
-  const movies = createRoute({ getParentRoute: () => rootRoute, path: "/movies", component: () => <TitleLookup kind="movie" /> });
+  const movies = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/movies",
+    component: () => <TitleLookup kind="movie" />,
+  });
   const player = createRoute({
     getParentRoute: () => rootRoute,
     path: "/watch/$id",
@@ -39,9 +49,17 @@ function renderBox() {
 /** The player links back to the rails, so it is rendered inside a router like the real page. */
 function renderPlayer(element: React.ReactNode) {
   const rootRoute = createRootRoute();
-  const movies = createRoute({ getParentRoute: () => rootRoute, path: "/movies", component: () => null });
+  const movies = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/movies",
+    component: () => null,
+  });
   const home = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => null });
-  const player = createRoute({ getParentRoute: () => rootRoute, path: "/watch/$id", component: () => <>{element}</> });
+  const player = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/watch/$id",
+    component: () => <>{element}</>,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([home, movies, player]),
     history: createMemoryHistory({ initialEntries: ["/watch/tt1375666"] }),
@@ -50,30 +68,29 @@ function renderPlayer(element: React.ReactNode) {
 }
 
 describe("the film player", () => {
-  it("renders the embed's own player, told which title to play", async () => {
+  it("renders AutoEmbed's movie endpoint with an IMDb id and generic server controls", async () => {
     const { FramedTitle } = await import("@/routes/watch.$id");
-    renderPlayer(<FramedTitle id="tt1375666" />);
+    renderPlayer(<FramedTitle id="tt1375666" title="Inception" />);
     const frame = await screen.findByTestId("title-frame");
     const url = new URL(frame.getAttribute("src")!);
-    expect(url.searchParams.get("id")).toBe("tt1375666");
-    expect(url.searchParams.get("embed")).toBe("1");
-    // It is somebody else's player and the page says what it is, rather than claiming the stream.
-    expect(screen.getByText(/takes an IMDb id too/)).toBeTruthy();
+    expect(url.origin + url.pathname).toBe("https://player.autoembed.app/embed/movie/tt1375666");
+    expect(url.searchParams.get("server")).toBe("1");
+    expect(screen.getByText("Server 1")).toBeTruthy();
+    expect(screen.getByText("Server 2")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("tt1375666");
   });
 
-  it("re-asks for the episode when a season and an episode are chosen", async () => {
+  it("switches from the movie route to the selected TV episode path", async () => {
     const { FramedTitle } = await import("@/routes/watch.$id");
     renderPlayer(<FramedTitle id="tt11198330" />);
-    // A film by default: no season in the address.
     const first = await screen.findByTestId("title-frame");
-    expect(new URL(first.getAttribute("src")!).searchParams.get("season")).toBeNull();
+    expect(new URL(first.getAttribute("src")!).pathname).toBe("/embed/movie/tt11198330");
 
     fireEvent.change(screen.getByLabelText("Season"), { target: { value: "2" } });
     await waitFor(() => {
       const url = new URL(screen.getByTestId("title-frame").getAttribute("src")!);
-      expect(url.searchParams.get("type")).toBe("tv");
-      expect(url.searchParams.get("season")).toBe("2");
-      expect(url.searchParams.get("episode")).toBe("1");
+      expect(url.pathname).toBe("/embed/tv/tt11198330/2/1");
+      expect(url.searchParams.get("server")).toBe("1");
     });
   });
 

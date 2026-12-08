@@ -3,7 +3,14 @@ import { useState } from "react";
 
 import { Chips } from "@/components/tv/Chips";
 import { Hero } from "@/components/tv/Hero";
-import { PosterRail, useCatalogue, useTrending } from "@/components/tv/PosterRail";
+import {
+  EmptyRail,
+  PosterRail,
+  useCatalogue,
+  useNewReleases,
+  useTrending,
+  useUpcoming,
+} from "@/components/tv/PosterRail";
 import { TopNav } from "@/components/tv/TopNav";
 import { GENRES, SEED_RAILS } from "@/lib/vod-catalogue";
 
@@ -13,7 +20,10 @@ export const Route = createFileRoute("/movies")({
       { title: "Movies — Streamr" },
       { name: "description", content: "Films by category, playing on two servers, Hindi first." },
       { property: "og:title", content: "Movies — Streamr" },
-      { property: "og:description", content: "Films by category, playing on two servers, Hindi first." },
+      {
+        property: "og:description",
+        content: "Films by category, playing on two servers, Hindi first.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -23,6 +33,8 @@ export const Route = createFileRoute("/movies")({
 
 function Movies() {
   const trending = useTrending("movie");
+  const newReleases = useNewReleases("movie");
+  const upcoming = useUpcoming("movie");
   const { rails, source } = useCatalogue("movie");
   const [genre, setGenre] = useState("all");
 
@@ -40,17 +52,35 @@ function Movies() {
           label="Genre"
           value={genre}
           onChange={setGenre}
-          options={[{ value: "all", label: "All" }, ...GENRES.map((g) => ({ value: g.id, label: g.label }))]}
+          options={[
+            { value: "all", label: "All" },
+            ...GENRES.map((g) => ({ value: g.id, label: g.label })),
+          ]}
         />
-        {trending.items.length > 0 && genre === "all" && (
-          <PosterRail rail={{ id: "trending", label: "Trending Now", items: trending.items }} />
+        {genre === "all" && trending.items.length > 0 && (
+          <PosterRail rail={{ id: "trending", label: "Most Watched", items: trending.items }} />
         )}
+        {genre === "all" && newReleases.items.length > 0 && (
+          <PosterRail
+            rail={{ id: "new-releases", label: "New Releases", items: newReleases.items }}
+          />
+        )}
+        {genre === "all" &&
+          (upcoming.items.length > 0 ? (
+            <PosterRail rail={{ id: "upcoming", label: "Upcoming", items: upcoming.items }} />
+          ) : (
+            <EmptyRail
+              label="Upcoming"
+              message="No upcoming movie release dates are available right now."
+            />
+          ))}
         {shown.map((rail) => (
           <PosterRail key={rail.id} rail={rail} />
         ))}
         {shown.length === 0 && (
           <p className="px-4 text-sm text-muted-foreground md:px-12">
-            That category has not answered yet. {source === "bundle" ? "The rest of the guide is below." : ""}
+            That category has not answered yet.{" "}
+            {source === "bundle" ? "The rest of the guide is below." : ""}
           </p>
         )}
       </div>
